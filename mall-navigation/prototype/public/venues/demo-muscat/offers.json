@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "note": "Demo offers for fictional shops. Not real prices. Dates are relative to today (fromDays / toDays, openedDaysAgo) or a special (Ramadan).",
+  "deals": [
+    {
+      "id": "d-sahil-autumn",
+      "occupantId": "occ-sahil-fashion",
+      "figure": {
+        "en": "30%",
+        "ar": "٣٠٪"
+      },
+      "title": {
+        "en": "Off the new autumn collection",
+        "ar": "خصم على تشكيلة الخريف الجديدة"
+      },
+      "fromDays": -10,
+      "toDays": 20
+    },
+    {
+      "id": "d-strivano-open",
+      "occupantId": "occ-strivano",
+      "figure": {
+        "en": "20%",
+        "ar": "٢٠٪"
+      },
+      "title": {
+        "en": "Opening offer on running shoes",
+        "ar": "عرض الافتتاح على أحذية الجري"
+      },
+      "fromDays": -10,
+      "toDays": 35
+    },
+    {
+      "id": "d-hoshikaze-2for1",
+      "occupantId": "occ-hoshikaze-ramen",
+      "figure": {
+        "en": "2 for 1",
+        "ar": "١ + ١"
+      },
+      "title": {
+        "en": "Ramen bowls, weekdays 12–4 pm",
+        "ar": "أطباق الرامن، أيام الأسبوع ١٢–٤ مساءً"
+      },
+      "fromDays": -6,
+      "toDays": 50
+    },
+    {
+      "id": "d-lumel-coffee",
+      "occupantId": "occ-maison-lumel",
+      "figure": {
+        "en": "OMR 1",
+        "ar": "١ ر.ع."
+      },
+      "title": {
+        "en": "Any coffee with a pastry",
+        "ar": "أي قهوة مع قطعة معجنات"
+      },
+      "fromDays": -10,
+      "toDays": 81
+    },
+    {
+      "id": "d-nova-pass",
+      "occupantId": "occ-nova-arcade",
+      "figure": {
+        "en": "40%",
+        "ar": "٤٠٪"
+      },
+      "title": {
+        "en": "Off kids' game passes",
+        "ar": "خصم على بطاقات ألعاب الأطفال"
+      },
+      "fromDays": -1,
+      "toDays": 14
+    },
+    {
+      "id": "d-rose-gifts",
+      "occupantId": "occ-rose-petal",
+      "figure": {
+        "en": "25%",
+        "ar": "٢٥٪"
+      },
+      "title": {
+        "en": "Off fragrance gift sets",
+        "ar": "خصم على أطقم العطور"
+      },
+      "fromDays": -21,
+      "toDays": 9
+    },
+    {
+      "id": "d-wasl-protector",
+      "occupantId": "occ-wasl-telecom",
+      "figure": {
+        "en": "FREE",
+        "ar": "مجاناً"
+      },
+      "title": {
+        "en": "Screen protector with any new phone",
+        "ar": "واقي شاشة مع أي هاتف جديد"
+      },
+      "fromDays": -10,
+      "toDays": 20
+    },
+    {
+      "id": "d-muttrah-iftar",
+      "occupantId": "occ-muttrah-kitchen",
+      "figure": {
+        "en": "OMR 6",
+        "ar": "٦ ر.ع."
+      },
+      "title": {
+        "en": "Iftar for two",
+        "ar": "إفطار لشخصين"
+      },
+      "special": "ramadan-2027"
+    },
+    {
+      "id": "d-luqaimat-ramadan",
+      "occupantId": "occ-sweet-luqaimat",
+      "figure": {
+        "en": "15%",
+        "ar": "١٥٪"
+      },
+      "title": {
+        "en": "Off luqaimat boxes for Ramadan nights",
+        "ar": "خصم على علب اللقيمات لليالي رمضان"
+      },
+      "special": "ramadan-2027"
+    },
+    {
+      "id": "d-toy-summer",
+      "occupantId": "occ-toy-souq",
+      "figure": {
+        "en": "50%",
+        "ar": "٥٠٪"
+      },
+      "title": {
+        "en": "Summer toys clearance",
+        "ar": "تصفية ألعاب الصيف"
+      },
+      "fromDays": -71,
+      "toDays": -41
+    }
+  ],
+  "newBrands": [
+    {
+      "occupantId": "occ-strivano",
+      "origin": {
+        "en": "From Melbourne",
+        "ar": "من ملبورن"
+      },
+      "openedDaysAgo": 26
+    },
+    {
+      "occupantId": "occ-maison-lumel",
+      "origin": {
+        "en": "From Paris",
+        "ar": "من باريس"
+      },
+      "openedDaysAgo": 13
+    },
+    {
+      "occupantId": "occ-hoshikaze-ramen",
+      "origin": {
+        "en": "From Tokyo",
+        "ar": "من طوكيو"
+      },
+      "openedDaysAgo": 9
+    },
+    {
+      "occupantId": "occ-nova-arcade",
+      "origin": {
+        "en": "From Seoul",
+        "ar": "من سيول"
+      },
+      "openedDaysAgo": 3
+    }
+  ]
+}
