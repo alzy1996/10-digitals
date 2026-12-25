@@ -1,12 +1,12 @@
 // The nail engine's maths: where to look, what was found, and the outline that is painted.
-import { describe, expect, it } from 'vitest';
-import { TILE, SLOTS, STRIP_W, makeTile, toTile, fromTile, tileTransform, fingerBones, fingerTile, boneMemo, followTile, scanTiles, besideTiles, Seen, rulerOf, nailSized, nailSizedAway, nearestTip, whereJewelleryIs, insideHand } from '../../src/ai/nails/tracking/nailTiles.js';
+import { describe, expect, it, vi } from 'vitest';
+import { TILE, SLOTS, STRIP_W, makeTile, toTile, fromTile, tileTransform, fingerBones, fingerTile, boneMemo, followTile, scanTiles, besideTiles, aroundTiles, Seen, rulerOf, nailSized, nailSizedAway, nearestTip, whereJewelleryIs, insideHand } from '../../src/ai/nails/tracking/nailTiles.js';
 import { WAY, findBlobs, splitBlob, surest, inBlob, pickBlob, twoNails, isolate, measure, nailLike, boxLean, wayToTip } from '../../src/ai/nails/tracking/nailShape.js';
 import { noDents, outlineOf, smoothOutline } from '../../src/ai/nails/tracking/outline.js';
 import { nailInFrame, wayInFrame, wayInTile, turnRound, nailBasis, nailFacing, carryMap, carryMask, warpMask, nailLight, evenLight } from '../../src/ai/nails/tracking/nailPose.js';
 import { refineEdge } from '../../src/ai/nails/tracking/edgeRefine.js';
 import { whiteTip, longerNail } from '../../src/ai/nails/tracking/whiteTip.js';
-import { NailFinder, ColourProbe, claim, dropDoubles, oneEach, pointing, fivePerHand, sameHands, whiteEdge, shineOf } from '../../src/ai/nails/tracking/NailFinder.js';
+import { NailFinder, ColourProbe, claim, dropDoubles, oneEach, nailOrPart, pointing, fivePerHand, sameHands, inCompany, whiteEdge, shineOf } from '../../src/ai/nails/tracking/NailFinder.js';
 import { wholeHead } from '../../src/ai/nails/tracking/faceGuard.js';
 
 const rad = (deg) => (deg * Math.PI) / 180;
@@ -91,6 +91,14 @@ describe('tiles', () => {
       const inOne = (x, y) => tiles.some((t) => Math.abs(x - t.cx) <= t.side / 2 && Math.abs(y - t.cy) <= t.side / 2);
       for (let x = 1; x < w; x += 37) for (let y = 1; y < h; y += 37) expect(inOne(x, y)).toBe(true);
     }
+  });
+  it('a photo is searched all around a nail: the next finger may be longer or shorter', () => {
+    const nail = { cx: 400, cy: 400, ux: 0.6, uy: -0.8, len: 60, wid: 40 };
+    const tiles = aroundTiles(nail, 800, 800);
+    const shown = (x, y) => tiles.some((t) => Math.max(...toTile(t, x, y).map((v) => Math.abs(v - TILE / 2))) < 0.36 * TILE);
+    for (const across of [-130, -90, 90, 130]) for (const along of [-80, 0, 80]) expect(shown(400 + 0.8 * across + 0.6 * along, 400 + 0.6 * across - 0.8 * along)).toBe(true);
+    expect(tiles.every((t) => t.ux === 0.6 && t.uy === -0.8)).toBe(true);
+    expect(aroundTiles({ ...nail, cx: 5, cy: 5 }, 800, 800).every((t) => t.cx > 0 && t.cy > 0)).toBe(true);
   });
   it('also when the tiles are turned the way the nails point, and a little over the edge', () => {
     const [w, h] = [720, 1280];
@@ -210,6 +218,12 @@ describe('which finds are the nails of this picture', () => {
     expect(fivePerHand([...five, nail(400, 0)], 0)).toHaveLength(6);
     expect(fivePerHand([...five, lamp], 2)).toHaveLength(6);
   });
+  it('seven clear nails are two hands, even when only one was found', () => {
+    const clear = (n) => Array.from({ length: n }, (_, i) => nail(i * 60, 0));
+    const weak = nail(700, 0, { conf: 0.75 });
+    expect(fivePerHand([...clear(6), weak], 1)).toHaveLength(6);
+    expect(fivePerHand([...clear(7), weak], 1)).toHaveLength(8);
+  });
   it('nails of one picture have about the same size', () => {
     const four = [0, 1, 2, 3].map((i) => nail(i * 60, 0));
     const ring = nail(300, 0, { len: 22, wid: 18, conf: 0.84 });
@@ -217,6 +231,16 @@ describe('which finds are the nails of this picture', () => {
     expect(sameHands([...four, ring])).toEqual(four);
     expect(sameHands([...four, small])).toHaveLength(5);
     expect(sameHands([...four, nail(300, 0, { len: 130, wid: 110 })])).toEqual(four);
+  });
+  it('a photo: a find that is not quite clear needs a clear nail of its size near it', () => {
+    const weak = nail(60, 0, { conf: 0.75 });
+    const clear = nail(0, 0);
+    expect(inCompany([clear, weak])).toEqual([clear, weak]);
+    expect(inCompany([weak])).toEqual([]);
+    expect(inCompany([weak, nail(0, 0, { conf: 0.75 })])).toEqual([]);
+    expect(inCompany([clear, nail(900, 0, { conf: 0.75 })])).toEqual([clear]); // on the other side of the picture
+    expect(inCompany([clear, { ...weak, len: 90, wid: 80 }])).toEqual([clear]);
+    expect(inCompany([{ ...weak, hand: {} }])).toHaveLength(1); // on a finger of a found hand
   });
 });
 
@@ -314,29 +338,29 @@ describe('no polish where there is no nail', () => {
     NailFinder.prototype.doubtful.call({ tracks: new Map(), frameNo, rulers: hands, probe: { frame: frameNo, through: () => table }, onFace: () => face }, { nail, tr }, null, 960, 720);
 
   it('the table seen between two fingers is refused unless the network is very sure', () => {
-    expect(doubtful(nailAt([0, 0], { conf: 0.88 }), { table: 0.3 })).toBe(true);
-    expect(doubtful(nailAt([0, 0], { conf: 0.95 }), { table: 0.3 })).toBe(false);
-    expect(doubtful(nailAt([0, 0], { conf: 0.88 }))).toBe(false);
+    expect(doubtful(nailAt([0, 0], { conf: 0.75 }), { table: 0.3 })).toBe(true);
+    expect(doubtful(nailAt([0, 0], { conf: 0.85 }), { table: 0.3 })).toBe(false);
+    expect(doubtful(nailAt([0, 0], { conf: 0.75 }))).toBe(false);
     // inside the hand and on no fingertip: never
     expect(doubtful(nailAt([-2.1, -12], { conf: 0.97 }), { table: 0.3, hands: rulers })).toBe(true);
   });
   it('nothing is painted on a face, however sure the network is', () => {
     expect(doubtful(nailAt([0, 0], { conf: 0.97 }), { face: 0.9 })).toBe(true);
     // a hand that only looks a little like a face
-    expect(doubtful(nailAt([0, 0], { conf: 0.95 }), { face: 0.6 })).toBe(false);
-    expect(doubtful(nailAt([0, 0], { conf: 0.9 }), { face: 0.6 })).toBe(true);
+    expect(doubtful(nailAt([0, 0], { conf: 0.85 }), { face: 0.6 })).toBe(false);
+    expect(doubtful(nailAt([0, 0], { conf: 0.75 }), { face: 0.6 })).toBe(true);
     // a nail on a fingertip in front of a face stays
     expect(doubtful(nailAt([-1, -18.6], { conf: 0.8 }), { face: 0.9, hands: rulers })).toBe(false);
   });
   it('a finger that shows its soft side has no nail to paint', () => {
     const palm = [{ ...rulers[0], hand: { ...hand, handedness: 'Left' } }];
-    expect(doubtful(nailAt([-1, -18.6], { conf: 0.8 }), { hands: rulers })).toBe(false);
-    expect(doubtful(nailAt([-1, -18.6], { conf: 0.8 }), { hands: palm })).toBe(true);
-    expect(doubtful(nailAt([-1, -18.6], { conf: 0.93 }), { hands: palm })).toBe(false);
+    expect(doubtful(nailAt([-1, -18.6], { conf: 0.75 }), { hands: rulers })).toBe(false);
+    expect(doubtful(nailAt([-1, -18.6], { conf: 0.75 }), { hands: palm })).toBe(true);
+    expect(doubtful(nailAt([-1, -18.6], { conf: 0.85 }), { hands: palm })).toBe(false);
   });
   it('a followed nail is checked in its first frames, later now and then', () => {
     const tr = { key: 'free0:index', clear: true };
-    const ask = (frameNo) => doubtful(nailAt([0, 0], { conf: 0.8 }), { table: 0.3, tr, frameNo });
+    const ask = (frameNo) => doubtful(nailAt([0, 0], { conf: 0.65 }), { table: 0.3, tr, frameNo });
     expect([1, 2, 3, 4].map(ask)).toEqual([true, true, true, true]);
     expect([5, 7, 11, 12].map(ask)).toEqual([false, false, false, true]);
   });
@@ -344,8 +368,8 @@ describe('no polish where there is no nail', () => {
     const worn = [[1.05, -11], [-1, -12], [0, 0], [0.3, 4], [2, 1]];
     for (const spot of worn) {
       expect(whereJewelleryIs(nailAt(spot), rulers)).toBe(true);
-      expect(doubtful(nailAt(spot, { conf: 0.95 }), { hands: rulers })).toBe(true);
-      expect(doubtful(nailAt(spot, { conf: 0.98 }), { hands: rulers })).toBe(false);
+      expect(doubtful(nailAt(spot, { conf: 0.85 }), { hands: rulers })).toBe(true);
+      expect(doubtful(nailAt(spot, { conf: 0.93 }), { hands: rulers })).toBe(false);
     }
     for (const spot of [[-1, -18.6], [-6.4, -7.8], [0, 14], [-9, -3]]) expect(whereJewelleryIs(nailAt(spot), rulers)).toBe(false);
     expect(whereJewelleryIs(nailAt([0, 0]), [])).toBe(false);
@@ -361,7 +385,7 @@ describe('no polish where there is no nail', () => {
   it('a lamp shows no way to a tip: it gets a few looks and is never painted', () => {
     const ask = (tr) => [1, 2, 3, 4].map(() => doubtful(nailAt([0, 0]), { tr }));
     expect(ask({ key: 'free0:index' })).toEqual([false, false, false, true]);
-    expect(ask({ key: 'free0:index', clear: true })).toEqual([false, false, false, false]);
+    expect(ask({ key: 'free0:index', pointed: true })).toEqual([false, false, false, false]);
 
     /** The finds of some frames in one place; `tips` = how clearly each look shows the way to the tip. */
     const watch = (tips, onTip = false) => {
@@ -377,6 +401,24 @@ describe('no polish where there is no nail', () => {
     expect(watch([0.42, 0.99, 1])).toEqual([false, true, true]);
     expect(watch([0.63, 0.24, 0.26, 0.41])).toEqual([false, false, false, false]);
     expect(watch([0.2, 0.2], true)).toEqual([false, true]); // on a fingertip nothing has to be proven
+  });
+  it('a ring fools the network for a moment only: a weaker find has to last before it is painted', () => {
+    /** Painted or not, picture by picture, `ms` apart; the network is `conf` sure. */
+    const watch = (ms, conf, onTip) => {
+      const finder = Object.create(NailFinder.prototype);
+      finder.reset();
+      let tr;
+      return [0, 1, 2, 3, 4].map((i) => {
+        finder.frameNo += 1;
+        const nail = { ...nailAt([0, 0]), conf, tip: [0, -1], left: [1, 1], right: [1, 1], mask: nailMask(), tile: makeTile(480, 600, 60, 0, -1) };
+        tr = finder.follow({ job: { key: 'free0:index', finger: 'index', bone: null }, nail, tr, onTip }, new Set(), 1000 + ms * i, ms, 3);
+        return tr.alpha > 0;
+      });
+    };
+    expect(watch(40, 0.84)).toEqual([false, false, false, false, true]);
+    expect(watch(40, 0.93)).toEqual([false, true, true, true, true]);
+    expect(watch(40, 0.84, true)).toEqual([false, true, true, true, true]); // on a fingertip
+    expect(watch(200, 0.84)).toEqual([false, true, true, true, true]); // a slow phone
   });
 });
 
@@ -408,10 +450,29 @@ describe('the mirror on a fast and on a slow phone', () => {
   /** Three nails side by side, the first one at x. */
   const hand = (x) => [0, 1, 2].map((i) => ({ cx: x + 90 * i, cy: 300, ux: 0, uy: -1, len: 50, wid: 40 }));
 
+  /** What the camera sees, at a quarter of its size: a table with a pattern, fingers that come up from below, dark red nails. */
+  function photo(nails) {
+    const data = new Uint8ClampedArray(240 * 180 * 4);
+    for (let y = 0; y < 180; y += 1) {
+      for (let x = 0; x < 240; x += 1) {
+        let c = [90 + ((x * 7 + y * 3) % 60), 95 + ((x * 5) % 40), 110 + ((y * 11) % 50)];
+        for (const n of nails) {
+          const a = Math.abs(4 * x + 2 - n.cx);
+          const b = 4 * y + 2 - n.cy;
+          if (a < 34 && (b > 0 || Math.hypot(a, b) < 34)) c = [205, 150, 125];
+          if (Math.hypot(a / 20, b / 25) < 1) c = [150, 30, 60];
+        }
+        data.set([...c, 255], (y * 240 + x) * 4);
+      }
+    }
+    return { data, width: 240, height: 180 };
+  }
+
   /** The live tracker itself; only the network's part, telling the nail in a tile, is played by the test. Returns show(nails, ms) -> how many are painted. */
   function mirror() {
     let world = [];
-    const finder = Object.assign(Object.create(NailFinder.prototype), { atlas: new Uint8Array(2 * STRIP_W * TILE), doubtful: () => false, colours: () => {} });
+    const probe = { k: 0.25, load: () => (probe.img = photo(world)) };
+    const finder = Object.assign(Object.create(NailFinder.prototype), { probe, atlas: new Uint8Array(2 * STRIP_W * TILE), doubtful: () => false, colours: () => {} });
     finder.reset();
     const inside = (tile) => world.find((n) => Math.hypot(n.cx - tile.cx, n.cy - tile.cy) < 0.3 * tile.side);
     finder.scanFrame = (net, level, W, H, jobs) => {
@@ -438,6 +499,10 @@ describe('the mirror on a fast and on a slow phone', () => {
   });
   it('also when the hand moves on from picture to picture', () => {
     for (const ms of speeds) expect([ms, watch(ms, [0, 1, 2, 3, 4].map((i) => hand(300 + 14 * i)))]).toEqual([ms, [0, 3, 3, 3, 3]]);
+  });
+  it('on a slow phone the hand is far away in the next picture: the polish goes with it', () => {
+    const wave = [300, 300, 420, 540, 400, 250].map(hand);
+    for (const ms of [100, 250, 1000]) expect([ms, watch(ms, wave)]).toEqual([ms, [0, 3, 3, 3, 3, 3]]);
   });
   it('missed in one picture, the nail is back at once in the next', () => {
     expect(watch(250, [hand(300), hand(300), [], hand(300), hand(300)])).toEqual([0, 3, 0, 3, 3]);
@@ -471,6 +536,153 @@ describe('which way a finished nail points', () => {
     const at = (cx, conf) => ({ nail: { cx, cy: 50, len: 40, wid: 30, conf } });
     const left = dropDoubles([at(50, 0.8), at(53, 0.95), at(120, 0.7)], ({ nail }) => -nail.conf);
     expect(left.map((f) => f.nail.conf)).toEqual([0.95, 0.7]);
+  });
+});
+
+describe('a photo: the closer look', () => {
+  const NAIL = { cx: 300, cy: 200, ux: 0, uy: -1, len: 60, wid: 40, conf: 0.9, key: 'free0:index', finger: 'index' };
+
+  /** The real closer look at `nails`; how sure the network is of nail i when it fills `fill` of its tile says sure(i, fill). Returns what is kept, and how often it looked. */
+  function looked(nails, sure) {
+    const fills = [];
+    const finder = Object.assign(Object.create(NailFinder.prototype), { iso: new Float32Array(TILE * TILE), finish: (levels, last, from) => ({ ...last, from }) });
+    finder.look = (net, level, jobs, each) => {
+      for (const job of jobs) {
+        const at = nails.indexOf(job.w.from);
+        const fill = nails[at].len / job.tile.side;
+        fills.push([at, Math.round(fill * 100) / 100]);
+        const conf = sure(at, fill);
+        each(job, nailMask({ len: nails[at].len * (TILE / job.tile.side), wid: nails[at].wid * (TILE / job.tile.side) }).map((v) => v * conf));
+      }
+    };
+    return { found: finder.fine(null, null, nails), fills };
+  }
+  const second = { ...NAIL, cx: 420, key: 'free1:middle', finger: 'middle' };
+
+  it('a nail that is clear from very close is not looked at again', () => {
+    const { found, fills } = looked([NAIL], () => 0.95);
+    expect(found).toHaveLength(1);
+    expect(fills).toHaveLength(4);
+    expect(Math.min(...fills.map(([, f]) => f))).toBeGreaterThan(0.4);
+  });
+  it('a nail the network knows only with its finger around it is read from a little further away', () => {
+    const { found, fills } = looked([NAIL, second], (i, fill) => (i === 1 && fill > 0.4 ? 0.2 : 0.95));
+    expect(found.map((n) => n.key)).toEqual(['free0:index', 'free1:middle']);
+    expect(found[0].tile.side).toBeLessThan(0.75 * found[1].tile.side);
+    expect(fills.filter(([i, f]) => i === 0 && f < 0.4)).toEqual([]);
+  });
+  it('what looks like a nail from no distance is dropped', () => {
+    expect(looked([NAIL, second], (i) => (i === 1 ? 0.2 : 0.95)).found.map((n) => n.key)).toEqual(['free0:index']);
+  });
+});
+
+describe('a photo: every nail of a hand', () => {
+  const [W, H] = [1600, 1200];
+  const up = (cx, cy, more) => ({ cx, cy, ux: 0, uy: -1, len: 60, wid: 44, ...more });
+  /** A right hand from behind, fingers up; `s` px per cm, its wrist at (x, y). And its five nails. */
+  const cm = [[0, 0], [-2.5, -2], [-4.5, -4], [-5.8, -6], [-6.6, -8], [-3, -9], [-3.2, -13], [-3.3, -15.2], [-3.4, -17.2], [-1, -9.4], [-1, -14], [-1, -16.6], [-1, -18.8], [1, -9], [1.1, -13.2], [1.2, -15.6], [1.2, -17.6], [2.8, -8], [3.1, -11.2], [3.3, -13], [3.4, -14.6]];
+  const handAt = (x, y, s) => ({ handedness: 'Right', world: cm.map(([a, b]) => ({ x: a / 100, y: b / 100, z: 0 })), landmarks: cm.map(([a, b]) => ({ x: (x + s * a) / W, y: (y + s * b) / H, z: 0 })) });
+  const nailsOf = (x, y, s) => [4, 8, 12, 16, 20].map((i) => {
+    const [dx, dy] = [cm[i][0] - cm[i - 1][0], cm[i][1] - cm[i - 1][1]];
+    const l = Math.hypot(dx, dy);
+    return { cx: x + s * cm[i][0], cy: y + s * cm[i][1], ux: dx / l, uy: dy / l, len: 1.3 * s, wid: s };
+  });
+
+  /** What the network sees in this tile: every nail that lies in it and is not too small or too big. Before the closer look it may seem to be `first` times as big, and `off` its place. */
+  function seen({ tile, w }, nails, blind, sure) {
+    const p = new Float32Array(TILE * TILE);
+    for (const n of nails) {
+      const [dx, dy] = (!w && n.off) || [0, 0];
+      const [cx, cy] = toTile(tile, n.cx + dx, n.cy + dy);
+      const k = (TILE / tile.side) * (w ? 1 : n.first || 1);
+      if ((!w && (Math.min(cx, cy) < 8 || Math.max(cx, cy) > TILE - 8)) || n.len * k < 13 || n.len * k > 80 || blind?.(tile, n)) continue;
+      const lean = Math.atan2(n.uy * tile.ux - n.ux * tile.uy, n.ux * tile.ux + n.uy * tile.uy);
+      nailMask({ cx, cy, len: n.len * k, wid: n.wid * k, lean }).forEach((v, i) => (p[i] = Math.max(p[i], sure * v)));
+    }
+    return p;
+  }
+
+  /** The real photo mode; only the network and the pixels are played (`tip` of a thing: how clearly it shows the way to a tip). Returns the nails it finds, the hands it used and how often it asked for another view. */
+  function photo(world, { hands = [], views = [], blind, sure = 0.95 } = {}) {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) });
+    let asked = 0;
+    const finder = Object.assign(Object.create(NailFinder.prototype), { iso: new Float32Array(TILE * TILE), faces: null, probe: { load() {}, skinAround: () => 16, skinNear: () => () => true }, lightOf: () => null });
+    finder.finish = (levels, nail, from) => ({ ...nail, alpha: 1, side: from.side });
+    finder.look = (net, levels, jobs, each) => {
+      for (const job of jobs) {
+        const thing = world.find((n) => Math.hypot(n.cx - job.tile.cx, n.cy - job.tile.cy) < 0.4 * job.tile.side);
+        Object.assign(job, { looks: 1, way: Float32Array.from({ length: 2 * WAY * WAY }, (_, i) => (i % 2 ? -(thing?.tip ?? 1) : 0)) });
+        each(job, seen(job, world, blind, sure));
+      }
+    };
+    const found = finder.photo(null, null, W, H, hands, () => (asked++, views.shift() || null));
+    vi.unstubAllGlobals();
+    const hit = world.filter((n) => found.nails.some((f) => Math.hypot(f.cx - n.cx, f.cy - n.cy) < 0.25 * n.wid));
+    return { ...found, hit: hit.length, wrong: found.nails.length - hit.length, asked };
+  }
+
+  it('a found hand shows its five nails', () => {
+    const hand = handAt(800, 1000, 40);
+    expect(photo(nailsOf(800, 1000, 40), { hands: [hand] })).toMatchObject({ hit: 5, wrong: 0, hands: [hand], asked: 0 });
+  });
+  it('no hand found: small nails are found all the same, one leads to the others', () => {
+    const row = [0, 1, 2, 3].map((i) => up(500 + 75 * i, 600 + 12 * i, { len: 42, wid: 32 }));
+    expect(photo(row)).toMatchObject({ hit: 4, wrong: 0, hands: [] });
+  });
+  it('the hand detector thinks that all fingers but one are bent: the others are found beside it', () => {
+    const hand = handAt(800, 1000, 30);
+    for (const base of [2, 5, 13, 17]) {
+      for (const list of [hand.landmarks, hand.world]) [1, 2, 3].forEach((i) => base + i < 21 && (list[base + i] = { ...list[base], y: list[base].y + (list[0].y - list[base].y) * 0.12 * i }));
+    }
+    expect(photo(nailsOf(800, 1000, 30), { hands: [hand] })).toMatchObject({ hit: 5, wrong: 0 });
+  });
+  it('the first look took the fingertip for the nail: the closer look moves on until all of the nail is in its tile', () => {
+    for (const [wid, away] of [[44, 50], [44, 70], [30, 100]]) {
+      const { nails } = photo([up(800, 600, { len: 60, wid, off: [0, -away] })]);
+      expect(nails).toHaveLength(1);
+      expect(Math.abs(nails[0].len - 60)).toBeLessThan(2);
+      expect(Math.hypot(nails[0].cx - 800, nails[0].cy - 600)).toBeLessThan(2);
+    }
+  });
+  it('a part of a nail is no second nail, the nail beside it is one', () => {
+    const nail = up(263, 367, { len: 91, wid: 54 });
+    expect(nailOrPart(nail, up(280, 353, { len: 51, wid: 42 }))).toBe(true);
+    expect(nailOrPart(up(280, 353, { len: 51, wid: 42 }), nail)).toBe(true);
+    expect(nailOrPart(nail, up(263 + 60, 367, { len: 91, wid: 54 }))).toBe(false);
+  });
+  it('the network hardly sees a nail that lies on its side: a thumb from the left is found with turned tiles', () => {
+    const row = [0, 1, 2].map((i) => up(700 + 80 * i, 500));
+    const thumb = up(400, 800, { ux: 1, uy: 0 });
+    const blind = (tile, n) => Math.abs(tile.ux * n.ux + tile.uy * n.uy) < 0.5;
+    expect(photo([...row, thumb], { blind })).toMatchObject({ hit: 4, wrong: 0 });
+  });
+  it('a stone on a ring is no nail, a nail that lies where rings are worn is one', () => {
+    const hand = handAt(800, 1000, 40);
+    const [bx, by] = [800 - 40 * 3.1, 1000 - 40 * 11]; // on the lowest bone of the index finger
+    const ring = up(bx, by, { len: 44, wid: 40 });
+    const painted = (tip) => {
+      const { nails } = photo([...nailsOf(800, 1000, 40), { ...ring, tip }], { hands: [hand], sure: 0.9 });
+      return [nails.length, nails.some((n) => Math.hypot(n.cx - bx, n.cy - by) < 20)];
+    };
+    expect(painted(0.3)).toEqual([5, false]);
+    expect(painted(1)).toEqual([6, true]);
+  });
+  it('clear nails that are far too big for the hand: the hand was measured wrongly, its nails are found all the same', () => {
+    const hand = handAt(800, 1000, 14);
+    const middle = nailsOf(800, 1000, 14)[2];
+    // 2.9 and 3.6 cm on that hand; 2.7 is the most a nail can have
+    const big = [2.9, 3.6].map((size, i) => ({ ...middle, cx: middle.cx + 80 * i, len: 14 * size * 1.15, wid: (14 * size) / 1.15, first: 0.85 }));
+    expect(photo(big, { hands: [hand] })).toMatchObject({ hit: 2, wrong: 0 });
+  });
+  it('a hand that shows no nail where it should: the next view of the photo is asked, and only as long as needed', () => {
+    const wrong = handAt(300, 400, 14);
+    const right = handAt(800, 1000, 40);
+    const res = photo(nailsOf(800, 1000, 40), { hands: [wrong], views: [[wrong], [right], [wrong]] });
+    expect(res).toMatchObject({ hit: 5, wrong: 0, hands: [right], asked: 2 });
+  });
+  it('a palm: every view is tried, the hand of the photo itself stays, nothing is painted', () => {
+    const hand = handAt(800, 1000, 40);
+    expect(photo([], { hands: [hand], views: [[handAt(300, 400, 14)]] })).toMatchObject({ nails: [], hands: [hand], asked: 2 });
   });
 });
 
@@ -552,6 +764,19 @@ describe('where to search next', () => {
     expect(isSkin([])).toEqual(['hand', 'shade', 'wood']);
     expect(isSkin([[64, 15, 21]])).toEqual(['hand', 'shade']);
   });
+  it('a finger beside a window: bright skin on one side, dark skin on the other, still a finger', () => {
+    const nail = { cx: 100, cy: 100, ux: 0, uy: -1, len: 60, wid: 40 };
+    const light = [78, 14, 18];
+    const dark = [38, 15, 17];
+    const around = (at, skins) => ColourProbe.prototype.skinAround.call({ lab: at }, nail, skins);
+    const finger = (x) => (x < 100 ? light : dark);
+    const alone = around(finger);
+    const known = around(finger, [[58, 15, 18]]); // the skin beside the nails that are known
+    expect(known).toBe(16);
+    expect(alone).toBeLessThan(10);
+    const table = () => [70, 1, 2];
+    expect(around(table, [[58, 15, 18]])).toBe(0);
+  });
   it('what lies on a seam of the first grid is in the middle of a tile of the second', () => {
     const grid = scanTiles(960, 720, 3, null, 0.08);
     const between = scanTiles(960, 720, 3, null, 0.08, true);
@@ -565,6 +790,37 @@ describe('where to search next', () => {
     const [l, r] = besideTiles(nail, 960, 720);
     expect([l.cx, r.cx]).toEqual([36, 164]);
     expect(besideTiles({ ...nail, cx: 30 }, 960, 720)).toHaveLength(1);
+  });
+});
+
+describe('a nail was just found', () => {
+  /** Runs the search once per picture with nothing to find and returns the tiles it looked at in each. */
+  function searched(nails, pictures) {
+    const looks = [];
+    const finder = Object.assign(Object.create(NailFinder.prototype), {
+      probe: { load() {}, skinNear: () => () => true, lab: () => null },
+      lightOf: () => null,
+      scan: (net, levels, tiles) => (looks.push(tiles), []),
+    });
+    finder.reset();
+    const last = nails.map((nail) => ({ nail, at: [nail.cx, nail.cy] }));
+    for (let i = 0; i < pictures; i += 1) {
+      finder.frameNo += 1;
+      finder.scanFrame(null, [{}], 960, 720, [{ tile: { cx: 480, cy: 360, side: 100 } }], last);
+    }
+    return looks;
+  }
+  it('the search looks at once to both sides of it, and only once', () => {
+    const nail = { cx: 480, cy: 360, ux: 0, uy: -1, len: 60, wid: 40 };
+    const sides = besideTiles(nail, 960, 720);
+    const looks = searched([nail], 4);
+    expect(looks[0].slice(-2)).toEqual(sides);
+    expect(looks.map((tiles) => tiles.length)).toEqual([SLOTS + 2, SLOTS, SLOTS, SLOTS]);
+  });
+  it('four new nails at once: never more extra looks than one strip', () => {
+    const nails = [200, 320, 440, 560].map((cx) => ({ cx, cy: 360, ux: 0, uy: -1, len: 60, wid: 40 }));
+    const looks = searched(nails, 3);
+    expect(looks.map((tiles) => tiles.length)).toEqual([SLOTS + 4, SLOTS + 4, SLOTS]);
   });
 });
 

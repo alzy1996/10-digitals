@@ -59,10 +59,10 @@ be put on, free engines only, and a website that looks like his reference pictur
 
 | # | Decision | Why |
 | --- | --- | --- |
-| 27 | Nails: our own small network (`public/models/nailnet-v2.tflite`, 351 KB, 0.14 M parameters) finds the outline of every nail | The old engine guessed an oval from the hand points. The ready-made YOLO nail models are AGPL-3.0 (the whole app would have to be opened), Snap Camera Kit needs a Snap account and token |
+| 27 | Nails: our own small network (`public/models/nailnet-v3.tflite`, 351 KB, 0.14 M parameters) finds the outline of every nail | The old engine guessed an oval from the hand points. The ready-made YOLO nail models are AGPL-3.0 (the whole app would have to be opened), Snap Camera Kit needs a Snap account and token |
 | 28 | The picture that is searched is the picture that is shown. Nothing smooths the position over time | That was the lag: the polish of an older frame on a newer one |
-| 29 | Photo mode looks at every nail four more times, moves the outline onto the real colour edge and draws it as one smooth curve | A photo has time; the edge is what people judge |
-| 30 | Something found without a hand must be very sure and must fit the size of the other nails and the palm | Lamps, sleeves and the light between two fingers are not nails |
+| 29 | Photo mode looks at every nail at least four more times, moves the outline onto the real colour edge and draws it as one smooth curve | A photo has time; the edge is what people judge |
+| 30 | Something found without a hand must be very sure and must fit the size of the other nails | Lamps, sleeves and the light between two fingers are not nails |
 | 31 | Hair colour is calculated in CIELAB with a curve measured on real dyed hair; the light of the photo (white of the eyes, cheeks) is applied to it | The old way painted one flat colour over the hair |
 | 32 | Hairstyles are pictures that hold only light and shape. They lie on an average head and follow the 78 points of the face; hair below the jaw hangs and swings | One picture works in every shade, on every head, live and in photos |
 | 33 | The people on the hairstyle pictures do not exist. The pictures were made on our own computer with RealVisXL V5.0 Lightning (licence CreativeML Open RAIL++-M: commercial use allowed, its use restrictions apply) | No model release, no photo rights |
@@ -113,12 +113,20 @@ be put on, free engines only, and a website that looks like his reference pictur
 | 78 | Live mirror with a new hairstyle: the strip around the own hair is cleared together with it (`strip` in `render/wear.js`) | Strands lit from behind stayed as a thin bright line around the head |
 | 79 | Live nails: a nail counts as followed when it was seen in the last two pictures, not only in the last 200 ms. Missed in one picture, it is looked for in the next and goes on at once. From 200 ms per picture on the hand detector works on every one | On a phone that manages five pictures per second or fewer every nail was new in every picture, and new nails are not painted yet: the mirror showed no polish at all |
 | 80 | The swing of a hairstyle is worked out for the real time between two pictures, in steps of 50 ms | On a slow phone the tips followed the head in slow motion |
+| 81 | Live nails, when 70 ms or more lie between two pictures: the end of every finger is cut out of the last picture and looked for in the new one, on copies of 160 px (`tracking/motion.js`). The fingers of a hand move together, so they help each other | On a slow phone the hand is somewhere else in the next picture, and the search for a lost nail took several pictures |
+| 82 | The nail network learned what is not a nail: 7,350 photos without hands were added to the training. It is the mean of two rounds of training. A changed network gets a new file name | Lights, windows, knobs and beads were painted, above all in photos. A phone keeps a network by its name and would go on with the old one |
+| 83 | Every limit of the nail search (`SURE_…` in `tracking/NailFinder.js`) was measured again for the new network, on 894 places of 199 ordinary photos that were sorted by eye into nail, no nail and unclear | A limit belongs to one network. With the old limits the new one would have missed nails it knows |
+| 84 | Photo mode goes from the sure to the unsure: fingers of the found hands; other views of the photo for the hand detector (`tracking/handViews.js`); the whole picture, once more with turned tiles; finer only while nothing is known; then around every clear nail and wherever there is skin like beside it | One nail leads to the next: size, direction and skin are known then. A thumb that lies on its side was hardly ever found |
+| 85 | Photo mode: clear nails overrule the hand detector. A hand that is far too small for them tells no sizes any more, seven clear nails are two hands, and an unsure find on no finger counts only beside a clear nail of about its size | Half hidden hands were measured wrongly, and the right nails were thrown away |
+| 86 | Photo mode: where rings, watches and bracelets are worn, a find on no fingertip must show a clear way to its tip, unless it is surer than any stone was. A refused stone is remembered | The second search found the same stone again |
+| 87 | Photo mode: the closer look moves its tile until the whole nail lies in the middle. A find whose middle lies on a known nail is that nail | Some nails were painted by half, or had a second small nail on top |
+| 88 | Live nails: a find on no fingertip that is less sure than 0.9 is followed for 150 ms before it is painted | The stone of a ring looks like a nail for one or two pictures |
 
 ### Where the new parts come from
 
 | Part | Source, licence |
 | --- | --- |
-| Nail network | Start weights LCNet 0.5 (timm), Apache-2.0. Training photos: 29 CC0 photos (vpapenko/nails-segmentation-dataset; photos that looked taken from the web were left out) and 866 CC BY 2.0 photos of Open Images, credited one by one in `docs/nail-model-photo-credits.csv` |
+| Nail network | Start weights LCNet 0.5 (timm), Apache-2.0. Training photos: 29 CC0 photos (vpapenko/nails-segmentation-dataset; photos that looked taken from the web were left out) and 8,216 CC BY 2.0 photos of Open Images (866 with hands, 7,350 without), credited one by one in `docs/nail-model-photo-credits.csv` |
 | Live hair network | Start weights LCNet 0.5 (timm), Apache-2.0. Teacher: MediaPipe selfie multiclass (Google, Apache-2.0). Photos: 8,168 of Open Images (CC BY 2.0), credited one by one in `docs/hair-model-photo-credits.csv` |
 | Average head | MediaPipe canonical face model, Apache-2.0 (78 of its points in `src/ai/hair/style/fit.js`) |
 | Hair, face and hand models | MediaPipe, Apache-2.0 (as before; new: the face detector of the nail mirror) |
@@ -153,18 +161,30 @@ be put on, free engines only, and a website that looks like his reference pictur
 
 ## Test results (version 2)
 
-- `npm run lint` 0 warnings; `npm test` 399 unit tests; `npm run test:rules` 138 rules tests; `npm run build`,
+- `npm run lint` 0 warnings; `npm test` 430 unit tests; `npm run test:rules` 138 rules tests; `npm run build`,
   `npm run build:pages` and `npm run check:size` pass (app 1.81 of 2.00 MB, website media 1.95 of 2.50 MB,
   hairstyles 0.80 of 1.20 MB, own networks 0.55 of 0.80 MB).
 - `scripts/e2e.cjs` against the Auth and Firestore emulators: 23/23, from the e-mail link of a new owner over the
   whole hair consultation, agreement card, reports and Look Code to a booking on the website that arrives under Requests.
-- Nails, photo: 92 labelled nails the network never saw: overlap with the hand-drawn outline 0.83 on average,
-  0.89 for the middle one, no wrong spot. Nails, live, on moving photos: the nail is found in 94 % of the frames
-  (version 1 on the same eight photos: 9 %), wrong spots 1 of 2,753 (version 1: 168 of 520).
-- Nails, live, with fewer pictures per second (six moving photos): the nail is found in 93 % of the pictures at 25 per
-  second, 88 % at 10, 83 % at 6, 66 % at 4 and 37 % at 2, without a wrong spot. A hand held calmly keeps its nails at 2.
-- Nails, live, on 199 ordinary photos: 465 nails painted; still painted by mistake: a cassette reel, a candle, some
-  knobs of a music device and two spots on a skull.
+- Nails, photo: 92 labelled nails the network never saw: overlap with the hand-drawn outline 0.81 on average (a missed
+  nail counts as 0), 0.90 for the middle one, 9 % missed, no wrong spot. The first published version 2 missed 5 % of
+  them; the new one is better on ordinary photos (below).
+- Nails, live, on moving photos (25 pictures per second): the nail is found in 95 % of the pictures (version 1 on the
+  same eight photos: 9 %), wrong spots 1 of 2,733 (version 1: 168 of 520). On all 14 photos 95 % and 15 of 4,267; 11 of
+  the 15 are a thumb seen from the side.
+- Nails, live, with fewer pictures per second (six moving photos): found in 92 % of the pictures at 25 per second, 90 % at
+  10, 94 % at 6, 92 % at 5, 84 % at 4 and 76 % at 2 (first published version 2: 93, 88, 83, 72, 66 and 37 %). One wrong
+  spot of 3,825.
+- Nails on 199 ordinary photos (hands that hold, work, wear rings; 659 places are nails), real nails / wrong spots:
+
+  | | first published version 2 | now |
+  | --- | --- | --- |
+  | live, after 14 pictures at 25 per second | 426 / 26 | 432 / 6 |
+  | live, after 8 pictures at 4 per second | 366 / 10 | 435 / 7 |
+  | uploaded photo | 458 / 101 | 514 / 14 |
+
+  Still painted by mistake: stones and bands of rings, some knobs, a lipstick, the soft side of a fingertip.
+  An uploaded photo takes about twice as long as before (here 2.4 instead of 1.3 seconds for the middle one).
 - Hair, live, on 19 portraits: 0.77 overlap with the exact mask of the photo mode. All twelve looks checked on two clips.
 - The app without a network after the first visit: page, networks, face model and hairstyles come from the phone.
 
@@ -175,7 +195,8 @@ be put on, free engines only, and a website that looks like his reference pictur
 - The 4-photo beard capture was tested with a front pose only (fake camera); Live AR untested.
 - The new nail and hair mirrors were tested with photos, stock clips and photos moved by the computer,
   never with a real phone in a real hand. Their speed on phones is not measured.
-- Nails that are cut by the edge of the picture, seen from the side or bitten very short can be missed.
+- Nails that are cut by the edge of the picture, seen from the side or bitten very short can be missed. Long nails with
+  a wide white tip can keep a strip of it uncovered. A large ring stone can still get polish for a moment.
   A real nail that is longer than the chosen length can not be shortened in the preview.
 - Hair: strands that lie over the face keep their own colour in places. Where long hair is taken away for
   a short style, the wall and the clothes behind it are drawn, not real. The length is an estimate from

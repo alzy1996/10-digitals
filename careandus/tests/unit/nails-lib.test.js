@@ -127,6 +127,6 @@ describe('nails AI adapter', () => {
     const ai = await import('../../src/ai/nails/index.js');
     expect(ai.HAND_MODEL_URL).toMatch(/^https:\/\/storage\.googleapis\.com\/mediapipe-models\/hand_landmarker\//);
     const { MODEL_URL } = await import('../../src/ai/nails/tracking/nailNet.js');
-    expect(MODEL_URL).toMatch(/^\/.*models\/nailnet-v2\.tflite$/);
+    expect(MODEL_URL).toMatch(/^\/.*models\/nailnet-v3\.tflite$/);
   });
 });

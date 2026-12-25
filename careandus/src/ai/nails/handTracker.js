@@ -5,6 +5,7 @@
 // and the service worker caches them; Firebase Hosting never serves them.
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision'
 import { wasmBase } from '../shared/cdn.js'
+import { VIEWS, WITH_ROOM, framing, inPicture } from './tracking/handViews.js'
 
 // Care & Us: one pinned MediaPipe runtime for all services (src/ai/shared/cdn.js, 1.1.1).
 // Nothing is self-hosted (Firebase Hosting transfer is limited), so there is one source.
@@ -67,31 +68,25 @@ async function ensureMode(lm, mode) {
   }
 }
 
-// A hand that fills the picture is often not recognised. With a border around the picture it is.
-const ROOM = 1.5
 let room = null
 
-function withRoom(source) {
+/** Another view of the picture (see handViews.js), drawn into one canvas that is used again and again. */
+function look(source, view) {
   const w = source.videoWidth || source.naturalWidth || source.width
   const h = source.videoHeight || source.naturalHeight || source.height
-  const k = Math.min(1, 960 / Math.max(w, h))
+  const { W, H, from, to } = framing(w, h, view)
   room ||= document.createElement('canvas')
-  const [W, H] = [Math.round(w * k), Math.round(h * k)]
   if (room.width !== W || room.height !== H) {
     room.width = W
     room.height = H
   }
   const g = room.getContext('2d', { alpha: false })
+  g.setTransform(1, 0, 0, 1, 0, 0)
   g.fillStyle = '#808080'
   g.fillRect(0, 0, W, H)
-  g.drawImage(source, (W - W / ROOM) / 2, (H - H / ROOM) / 2, W / ROOM, H / ROOM)
+  if (view.flip) g.setTransform(-1, 0, 0, 1, W, 0)
+  g.drawImage(source, ...from, ...to)
   return room
-}
-
-/** Landmarks of the picture with a border -> of the picture itself. */
-function withoutRoom(res) {
-  for (const hand of res.hands) hand.landmarks = hand.landmarks.map((p) => ({ ...p, x: (p.x - 0.5) * ROOM + 0.5, y: (p.y - 0.5) * ROOM + 0.5, z: p.z * ROOM }))
-  return res
 }
 
 let lastTs = 0
@@ -102,18 +97,29 @@ export async function detectVideo(video, nowMs) {
   await ensureMode(lm, 'VIDEO')
   const ts = Math.max(nowMs, lastTs + 1)
   lastTs = ts
-  const seen = normalizeResult(lm.detectForVideo(roomy ? withRoom(video) : video, ts))
-  const res = roomy ? withoutRoom(seen) : seen
+  const res = normalizeResult(lm.detectForVideo(roomy ? look(video, WITH_ROOM) : video, ts))
+  if (roomy) res.hands = res.hands.map((hand) => inPicture(hand, WITH_ROOM))
   if (!res.hands.length) roomy = !roomy // while there is no hand, both ways take turns; a hand is followed the way it was found
   return res
 }
 
-/** Still image (photo / frozen frame) → result. */
+/**
+ * Still image (photo / frozen frame) → { hands, more }. `more()` looks at the next views of the same picture and
+ * returns the hands of the first one that shows any, or null when there is no view left. More tries also mean more
+ * mistakes: such a hand counts only when its fingers show nails.
+ */
 export async function detectImage(source) {
   const lm = await loadHandTracker()
   await ensureMode(lm, 'IMAGE')
-  const res = normalizeResult(lm.detect(source))
-  return res.hands.length ? res : withoutRoom(normalizeResult(lm.detect(withRoom(source))))
+  const views = VIEWS.slice()
+  const more = () => {
+    for (let view = views.shift(); view; view = views.shift()) {
+      const { hands } = normalizeResult(lm.detect(look(source, view)))
+      if (hands.length) return hands.map((hand) => inPicture(hand, view))
+    }
+    return null
+  }
+  return { ...normalizeResult(lm.detect(source)), more }
 }
 
 function normalizeResult(res) {

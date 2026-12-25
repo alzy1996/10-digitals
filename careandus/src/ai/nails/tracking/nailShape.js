@@ -469,5 +469,5 @@ export function nailLike(s) {
   if (!s) return false
   const ratio = s.len / s.wid
   const fill = s.area / (s.len * s.wid)
-  return s.conf > 0.62 && ratio > 0.35 && ratio < 5 && fill > 0.45
+  return s.conf >= 0.5 && ratio > 0.35 && ratio < 5 && fill > 0.45
 }

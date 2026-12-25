@@ -227,9 +227,10 @@ export function boneMemo(bone, nail, prev) {
   return { along: prev.along + (now.along - prev.along) * k, across: prev.across + (now.across - prev.across) * k, size: prev.size + (now.size - prev.size) * k }
 }
 
-/** Next tile for a nail that is followed without hand landmarks (between two hand detections, or in close-ups). */
-export function followTile(nail, prev) {
+/** Next tile for a nail that is followed without hand landmarks (between two hand detections, or in close-ups). `way` = where it went, if that is known. */
+export function followTile(nail, prev, way) {
   const size = Math.max(nail.len, nail.wid) / NAIL_FILL
+  if (way) return makeTile(nail.cx + way[0], nail.cy + way[1], size, nail.ux, nail.uy, { finger: nail.finger })
   const vx = prev ? nail.cx - prev.cx : 0
   const vy = prev ? nail.cy - prev.cy : 0
   const lim = size * 0.25
@@ -243,6 +244,19 @@ export function besideTiles(nail, W, H) {
   return [-1.6, 1.6]
     .map((k) => makeTile(nail.cx - nail.uy * k * nail.wid, nail.cy + nail.ux * k * nail.wid, side, nail.ux, nail.uy, { finger: null }))
     .filter((t) => t.cx > 0 && t.cy > 0 && t.cx < W && t.cy < H)
+}
+
+/** Photo: every place around a nail where the next ones can be. The fingers of a hand are not equally long. */
+export function aroundTiles(nail, W, H) {
+  const side = Math.max(nail.len, nail.wid) / 0.36
+  const step = 0.62 * side
+  const out = []
+  for (const a of [-step, 0, step]) {
+    for (const b of [step, 0, -step]) {
+      if (a || b) out.push(makeTile(nail.cx - nail.uy * a + nail.ux * b, nail.cy + nail.ux * a + nail.uy * b, side, nail.ux, nail.uy, { finger: null }))
+    }
+  }
+  return out.filter((t) => t.cx > 0 && t.cy > 0 && t.cx < W && t.cy < H)
 }
 
 const CELLS = 14 // per side

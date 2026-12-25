@@ -6,7 +6,7 @@ import { withBase } from '../lib/base.js'
 import { wasmBase } from '../../shared/cdn.js'
 import { STRIP_W, TILE } from './nailTiles.js'
 
-export const MODEL_URL = import.meta.env?.VITE_NAIL_NET_URL || withBase('/models/nailnet-v2.tflite')
+export const MODEL_URL = import.meta.env?.VITE_NAIL_NET_URL || withBase('/models/nailnet-v3.tflite')
 let netPromise = null
 
 /**

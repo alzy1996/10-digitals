@@ -2,13 +2,14 @@
 // Hand landmarks only say where to look; the outline, the size and the exact place always come from the
 // nail network reading the very frame that is about to be drawn. Nothing here filters positions over time,
 // so the polish can never trail behind the hand.
-import { FINGER_KEYS, dorsalScore } from '../nailGeometry.js'
+import { FINGER_KEYS, dorsalScore, handKeys } from '../nailGeometry.js'
 import { rgb8ToLab, lin8, deltaE2000, median } from '../lib/color.js'
 import { segmentStrip } from './nailNet.js'
-import { TILE, SLOTS, STRIP_W, makeTile, toTile, tileTransform, fingerBones, fingerTile, boneMemo, followTile, scanTiles, besideTiles, Seen, rulerOf, nailSized, nailSizedAway, nearestTip, whereJewelleryIs, insideHand } from './nailTiles.js'
+import { TILE, SLOTS, STRIP_W, makeTile, toTile, fromTile, tileTransform, fingerBones, fingerTile, boneMemo, followTile, scanTiles, besideTiles, aroundTiles, Seen, rulerOf, nailSized, nailSizedAway, nearestTip, whereJewelleryIs, insideHand } from './nailTiles.js'
 import { WAY, findBlobs, pickBlob, splitBlob, inBlob, twoNails, surest, isolate, measure, nailLike, wayToTip } from './nailShape.js'
 import { nailInFrame, wayInFrame, wayInTile, turnRound, nailBasis, nailFacing, mixBasis, nailLight, evenLight, carryMap, carryMask, warpMask } from './nailPose.js'
 import { refineEdge } from './edgeRefine.js'
+import { smallCopy, whereTo } from './motion.js'
 import { smoothOutline } from './outline.js'
 import { whiteTip, longerNail } from './whiteTip.js'
 
@@ -19,34 +20,54 @@ const FADE_IN = 80 // ms
 const FADE_OUT = 130
 const KEEP = 1500 // ms a finger remembers where its nail was
 const RECENT = 200 // ms: a nail seen so short a time ago is still being followed, ...
+const FAR = 70 // ms from one picture to the next: from here on a hand can get further than a look reaches
 const PICTURES = 2 // ... and so is one seen in the last two pictures: a slow phone needs longer than that for a single one
 const QUIET = 24 // so many strips look at the whole picture about twice
 export const FINE = 192 // mask resolution in photo mode
 // How sure the network must be (mean over the outline). Real nails score 0.85 to 0.95, a painted fingertip 0.69.
-const SURE_NEW = 0.72 // live: a new nail (a followed one may be weaker for a moment)
-const SURE_LOOSE = 0.85 // live: a new nail that belongs to no finger of a found hand (measured on moving hands: 75 of 77 real nails, 0 of 9 others)
-const SURE_FIRST = 0.88 // live: the same, while fewer than two nails are followed: nothing else speaks for it yet
-const SURE_SMALL = 0.9 // live: the same, much smaller than the other nails (a little finger, or a lamp)
+const SURE_SEEN = 0.5 // a find of the search at all
+const SURE_NEW = 0.5 // live: a new nail on a finger of a found hand (a followed one may be weaker for a moment)
+const SURE_LOOSE = 0.65 // live: a new nail that belongs to no finger of a found hand
+const SURE_FIRST = 0.68 // live: the same, while fewer than two nails are followed: nothing else speaks for it yet
+const SURE_SMALL = 0.74 // live: the same, much smaller than the other nails (a little finger, or a lamp)
 // live, for a new nail in a doubtful place (see doubtful()):
-const SURE_BESIDE = 0.86 // on no fingertip, although a hand is in the picture
-const SURE_TURNED = 0.9 // on a finger that shows its soft side
-const SURE_CLEAR = 0.92 // it has the colour of the table, or a face may be there
-const SURE_WORN = 0.97 // rings, watches or bracelets are worn there
-const SURE_STILL = 0.85 // a nail that was followed already
+const SURE_BESIDE = 0.66 // on no fingertip, although a hand is in the picture
+const SURE_TURNED = 0.8 // on a finger that shows its soft side
+const SURE_CLEAR = 0.8 // it has the colour of the table, or a face may be there
+const SURE_WORN = 0.9 // rings, watches or bracelets are worn there
+const SURE_STILL = 0.7 // a nail that was followed already
 const BESIDE = 0.35 // cm from the end of a finger
 const SIDEWAYS = 0.35 // nailFacing(): from here on the nail can be seen (measured: real nails 0.4 to 1)
 const FACE = 0.75 // so sure must the face detector be to rule a nail out (see faceGuard.js)
 const FACE_AGE = 10 // frames until the faces are looked for again
 const LIKE_TABLE = 0.08 // so much of the surroundings has the colour of the nail (see ColourProbe.through)
-const SURE_HAND = 0.74 // photo: on a finger of a found hand
-const SURE_FREE = 0.79 // photo: found without a hand
+const MOST = 12 // photo: more nails than two hands have, a little finger may be found twice
+const AT_ONCE = 15 // photo: so many finds of one search get a closer look, the best ones
+const SURE_HAND = 0.55 // photo: on a finger of a found hand
+const SURE_FREE = 0.7 // photo: found without a hand, beside a clear nail (see inCompany())
+const SURE_ACROSS = 0.85 // photo: the same, found by the search for fingers that lie across
+const SURE_LEAD = 0.85 // photo: a clear nail. It counts alone, and says where and in which size to look for the next ones
+// photo, where rings, watches and bracelets are worn and on no found finger: so clearly must a find show the way to its tip
+// (measured: 15 of 16 real nails do, 1 of 10 stones)
+const SURE_STONE = 0.75
+const SURE_GEM = 0.94 // ... unless it is surer than any stone was
+// photo, the closer look: so much of its tile the nail fills. From very close the outline is the most exact; a blurred or
+// half hidden nail is known only from a little further away, with its finger around it
+const CLOSE = [
+  [0.5, 0.46],
+  [0.34, 0.3],
+]
 const SURE_TIP = 0.35 // from here on the network knows which end of the nail is the tip
 // live, on no fingertip of a found hand: lamps, stones, buttons and watches are round, the network sees no clear way to
 // a tip. Such a find is followed but not painted until its way is clear (mean of two looks or more). Measured: a real
 // nail that is unclear at first is clear on the second look, a ring stone hardly ever.
 const SURE_WAY = 0.6
 const LOOKS_FOR_WAY = 3 // so many more looks it gets for that (67 of 68 real nails need at most two)
+const PROOF = 150 // ms: so long it must be followed before it is painted, unless it is as sure as SURE_WORN. A ring fools the network for a moment only
 const FREE_FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb']
+
+const ACROSS = { ux: 1, uy: 0 } // fingers that come into the picture from the left or the right
+const PLACES = Array.from({ length: 25 }, (_, i) => [((i % 5) + 0.5) * 0.2 * TILE, (Math.floor(i / 5) + 0.5) * 0.2 * TILE]) // spread over a tile
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 
@@ -109,12 +130,15 @@ export class ColourProbe {
     if (!skins.length) return (x, y) => skinLike(this.lab(x, y) || [0, 0, 0])
     return (x, y) => {
       const l = this.lab(x, y)
-      return !!l && skins.some(([L, a, b]) => Math.abs(l[0] - L) < 35 && Math.hypot(l[1] - a, l[2] - b) < 5 + 0.4 * Math.hypot(a, b))
+      return !!l && oneOf(skins, l)
     }
   }
 
-  /** How many of 16 places around a nail show the same skin. A nail lies on a finger; a lamp or a button does not. */
-  skinAround(n) {
+  /**
+   * How many of 16 places around a nail show the same skin. A nail lies on a finger; a lamp or a button does not.
+   * Near a window one side of a finger is bright and the other dark: the skin beside the nails that are known (`skins`, Lab) counts as well.
+   */
+  skinAround(n, skins = []) {
     const ring = []
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2
@@ -123,7 +147,7 @@ export class ColourProbe {
     }
     if (ring.length < 5) return 0
     const lab = [0, 1, 2].map((i) => median(ring.map((l) => l[i])))
-    return ring.filter((l) => deltaE2000(l, lab) < 13).length
+    return Math.max(ring.filter((l) => deltaE2000(l, lab) < 13).length, ring.filter((l) => oneOf(skins, l)).length)
   }
 
   /**
@@ -225,6 +249,9 @@ export function shineOf(v, white = 1) {
   return seen ? clamp((spots / seen - 0.015) / 0.05, 0, 1) : 0
 }
 
+/** Is this colour one of these skins, in more or in less light? */
+const oneOf = (skins, [L, a, b]) => skins.some((s) => Math.abs(L - s[0]) < 35 && Math.hypot(a - s[1], b - s[2]) < 5 + 0.4 * Math.hypot(s[1], s[2]))
+
 /** Could this colour be human skin? Wide on purpose: every skin tone, warm and cold light. */
 function skinLike([L, a, b]) {
   const c = Math.hypot(a, b)
@@ -250,6 +277,8 @@ export class NailFinder {
     this.handIds = []
     this.frameNo = 0
     this.lastT = 0
+    this.small = null // small copy of the last picture, on slow phones
+    if (this.probe) this.probe.frame = 0 // what it holds is from before
     this.free = 0
     this.scanAt = 0
     this.seen = new Seen()
@@ -395,11 +424,13 @@ export class NailFinder {
    * (then the nails are followed from where they were). Returns the nails to draw; this.atlas holds their masks.
    */
   live(net, source, W, H, t, hands) {
+    this.slow = t - this.lastT >= FAR
     const dt = clamp(t - this.lastT, 1, 200)
     this.lastT = t
     this.frameNo++
     const level = [{ source, k: 1, w: W, h: H }]
     const last = [...this.tracks.values()].filter((tr) => tr.nail && !tr.gone && this.recent(tr, t))
+    this.moved(source, W, H, last)
     if (hands) this.rulers = hands.map((h) => rulerOf(h, W, H)).filter(Boolean)
     const jobs = this.plan(hands, W, H, last)
     this.scanFrame(net, level, W, H, jobs, last)
@@ -464,7 +495,7 @@ export class NailFinder {
     const nails = [...this.tracks.values()].filter((o) => o.nail && o !== tr && o.clear).map((o) => o.nail)
     if (!tip && !nailSizedAway(nail, this.rulers, nails)) return true
     if (!onTip) {
-      if (tr && !tr.clear && tr.checks > LOOKS_FOR_WAY) return true
+      if (tr && !tr.pointed && tr.checks > LOOKS_FOR_WAY) return true
       if (!tr && this.rulers.length && nail.conf < SURE_BESIDE) return true
       if (!tr && this.rulers.length > 1 && !tip) return true // both hands are known, and this is far from them
       if ((!tr || tr.key.startsWith('free')) && nail.conf < SURE_WORN && whereJewelleryIs(nail, this.rulers)) return true
@@ -509,7 +540,7 @@ export class NailFinder {
       })
     }
     for (const tr of last) {
-      const tile = followTile(tr.nail, tr.before)
+      const tile = followTile(tr.nail, tr.before, tr.went)
       tr.at = [tile.cx, tile.cy]
       const far = (j) => Math.hypot(j.tile.cx - tile.cx, j.tile.cy - tile.cy)
       const size = Math.sqrt(tr.nail.len * tr.nail.wid)
@@ -525,6 +556,22 @@ export class NailFinder {
     return jobs.length <= LOOKS ? jobs : [...jobs.filter((j) => j.was), ...jobs.filter((j) => !j.was)].slice(0, LOOKS)
   }
 
+  /** When pictures come slowly: where did the nails go since the last one? Fast ones need no help. */
+  moved(source, W, H, last) {
+    for (const tr of last) tr.went = null
+    if (!this.slow) return
+    this.probe.load(source, W, H, 320, this.frameNo)
+    const now = smallCopy(this.probe.img, this.probe.k)
+    const before = this.small
+    this.small = Object.assign(now, { frame: this.frameNo })
+    // only a nail that was seen in the last picture shows what to look for; one that was missed there goes with the others
+    const seen = last.filter((tr) => tr.picture === this.frameNo - 1)
+    if (before?.frame !== this.frameNo - 1 || before.w !== now.w || before.h !== now.h || !seen.length) return
+    whereTo(before, now, seen.map((tr) => tr.nail)).forEach((way, i) => (seen[i].went = way))
+    const ways = seen.map((tr) => tr.went).filter(Boolean)
+    if (ways.length) for (const tr of last) tr.went ||= [0, 1].map((i) => median(ways.map((way) => way[i])))
+  }
+
   /** Is this nail still being followed? */
   recent(tr, t) {
     return t - tr.seen < RECENT || this.frameNo - tr.picture <= PICTURES
@@ -537,10 +584,10 @@ export class NailFinder {
     if (!tr) {
       if (nail.conf < (job.bone ? SURE_NEW : job.small ? SURE_SMALL : known > 1 ? SURE_LOOSE : SURE_FIRST)) return undefined
       const old = this.tracks.get(job.key)
-      if (old && !old.nail && !taken.has(old)) tr = Object.assign(old, { gone: false, checks: 0 })
+      if (old && !old.nail && !taken.has(old)) tr = Object.assign(old, { gone: false, checks: 0, born: t })
       else {
         if (old) this.rename(old, `free${this.free++}:${old.finger}`)
-        tr = { key: job.key, finger: job.finger, alpha: 0, seen: t, memo: null }
+        tr = { key: job.key, finger: job.finger, alpha: 0, seen: t, born: t, memo: null }
         this.tracks.set(tr.key, tr)
       }
     } else if (job.bone && tr.key !== job.key) {
@@ -558,7 +605,8 @@ export class NailFinder {
     const again = tr.tip && nail.tip
     if (nail.tip) tr.tip = again ? tr.tip.map((v, i) => v + (nail.tip[i] - v) * 0.4) : nail.tip
     if (tr.tip && nail.ux * tr.tip[0] + nail.uy * tr.tip[1] < -SURE_TIP) nail = turnRound(nail)
-    tr.clear ||= f.onTip || !tr.tip || (!!again && Math.hypot(...tr.tip) > SURE_WAY)
+    tr.pointed ||= f.onTip || !tr.tip || (!!again && Math.hypot(...tr.tip) > SURE_WAY)
+    tr.clear ||= tr.pointed && (f.onTip || nail.conf >= SURE_WORN || t - tr.born >= PROOF)
     let was = tr.nail
     if (was && was.ux * nail.ux + was.uy * nail.uy < -0.5) {
       was = turnRound(was)
@@ -683,19 +731,31 @@ export class NailFinder {
     this.rest = 0
     this.quiet++
     const near = (x, y, size) => jobs.find((j) => Math.hypot(j.tile.cx - x, j.tile.cy - y) < size)
-    const nails = last.map((tr) => tr.nail)
+    const nails = last.map((tr) => ({ ...tr.nail, cx: tr.at[0], cy: tr.at[1] })) // where they are now
     for (const n of nails) this.seen.mark(makeTile(n.cx, n.cy, 1.6 * Math.max(n.len, n.wid), n.ux, n.uy), W, H, this.frameNo)
-    this.probe.load(level[0].source, W, H, 320, this.frameNo)
-    this.seen.value(this.probe.skinNear(last.map((tr) => tr.skinLab).filter(Boolean)), W, H)
+    if (this.probe.frame !== this.frameNo) this.probe.load(level[0].source, W, H, 320, this.frameNo)
+    const skins = last.map((tr, i) => tr.skinLab || this.lightOf(nails[i])?.skinLab).filter(Boolean)
+    this.seen.value(this.probe.skinNear(skins), W, H)
+    // a nail was just found: one extra look on both sides of it, even if the search has been there before
+    const sides = []
+    last.forEach((tr, i) => {
+      if (tr.sides || sides.length + 2 > SLOTS) return
+      tr.sides = true
+      sides.push(...besideTiles(nails[i], W, H))
+    })
+    for (const tile of sides) this.seen.mark(tile, W, H, this.frameNo)
+    // twice as much at once while nothing is known yet, and when pictures come slowly: else it takes seconds until every nail is found
+    const many = !jobs.length || (this.slow && !this.rulers.length && this.quiet < QUIET) ? 2 * SLOTS : SLOTS
     // nails are known: tiles of that size, where the search has not been for longest; always one of any size as well
-    const part = this.seen.pick([...nails.flatMap((n) => besideTiles(n, W, H)), ...sweep(nails, W, H)], SLOTS - 1, W, H, this.frameNo)
+    const part = this.seen.pick([...nails.flatMap((n) => besideTiles(n, W, H)), ...sweep(nails, W, H)], many - 1, W, H, this.frameNo)
     const all = [3, 5, 2].flatMap((across) => scanTiles(W, H, across, null, 0.08))
     const hands = all.filter((t) => this.seen.worthOf(t, W, H) > 0.2)
     const any = hands.length ? hands : all
-    while (part.length < (jobs.length ? 1 : 2) * SLOTS) part.push(any[this.scanAt++ % any.length])
+    while (part.length < many) part.push(any[this.scanAt++ % any.length])
+    part.push(...sides)
     const sizes = jobs.map((j) => j.tile.side * 0.38)
     const usual = sizes.length ? median(sizes) : 0
-    for (const nail of sameHands(oneEach(this.scan(net, level, part)), sizes, [], 0.8)) {
+    for (const nail of sameHands(oneEach(this.scan(net, level, part, skins)), sizes, 0.8)) {
       if (!nailSized(nail, this.rulers)) continue
       const job = near(nail.cx, nail.cy, nail.len * 0.6)
       if (job) {
@@ -710,8 +770,8 @@ export class NailFinder {
     }
   }
 
-  /** Everything in these tiles that could be a nail. Uses this.probe (already loaded) to tell fingers from other things. */
-  scan(net, levels, tiles) {
+  /** Everything in these tiles that could be a nail. Uses this.probe (already loaded) to tell fingers from other things; `skins` = skin of the hands that are known. */
+  scan(net, levels, tiles, skins) {
     const out = []
     const jobs = tiles.map((tile) => ({ tile }))
     this.look(net, levels, jobs, (job, p) => {
@@ -720,9 +780,9 @@ export class NailFinder {
         isolate(p, b.id, this.iso)
         const tip = job.way ? wayToTip(this.iso, job.way, job.looks) : [0, -1]
         const m = measure(this.iso, tip)
-        if (!nailLike(m) || m.conf < 0.72) continue
+        if (!nailLike(m) || m.conf < SURE_SEEN) continue
         const n = nailInFrame(job.tile, m, { tip: wayInFrame(job.tile, ...tip) })
-        const near = this.probe.skinAround(n)
+        const near = this.probe.skinAround(n, skins)
         if (near < 5) continue
         const fills = Math.max(m.len, m.wid) / TILE // seen too small or cut off, the outline is a guess
         out.push({ ...n, score: m.conf * Math.sqrt(near) * Math.min(1, fills / 0.2, 0.8 / fills) })
@@ -731,52 +791,104 @@ export class NailFinder {
     return out
   }
 
-  /** Photo: the whole picture at three sizes, then again with the tiles turned the way the nails point. */
-  search(net, levels, W, H) {
-    const look = (sizes, dir) => sizes.flatMap((across) => this.scan(net, levels, scanTiles(W, H, across, dir, 0.08)))
-    const seen = look([2, 3, 5])
-    const dir = pointing(seen)
-    if (dir && dir.uy > -0.92) seen.push(...look([3, 5], dir))
-    return oneEach(seen)
-  }
-
   // ------------------------------------------------------------ photo
   /**
    * All nails of a still picture, with fine masks (FINE px) that sit on the real colour edge.
+   * The fingers of the found hands say where to look first, then comes the whole picture. Every find gets a closer look,
+   * and only what is still a nail there counts. Its neighbours are looked for in its size and turned like it, until
+   * there is nothing new.
    * @param source canvas, W x H
-   * @param hands  landmarks (may be empty)
+   * @param seen   landmarks of the hands (may be empty)
+   * @param more   () => hands of another view of the photo, or null: asked for while no finger shows a nail
+   * @returns {{ nails, hands }} hands = the ones the nails belong to; without any, the first ones that were seen
    */
-  photo(net, source, W, H, hands, keys) {
+  photo(net, source, W, H, seen, more = () => null) {
     const levels = pyramid(source, W, H)
     this.probe.load(source, W, H, 900)
-    let nails = []
-    hands.forEach((hand, i) => {
-      const bones = fingerBones(hand, W, H)
-      const side = dorsalScore(hand.landmarks, hand.handedness, W, H)
-      const jobs = FINGER_KEYS.map((finger) => ({ key: `${keys[i]}:${finger}`, finger, bone: bones[finger], hand, side, tile: fingerTile(bones[finger], finger), most: bones[finger].len, still: true }))
-      this.look(net, levels, jobs, (job, p) => {
-        const nail = this.pick(job, p)
-        if (nail) nails.push({ job, nail })
-      })
-    })
-    nails = dropDoubles(nails).map(({ job, nail }) => ({ ...nail, hand: job.hand, side: job.side }))
-    if (nails.length < 10) {
-      // a hand is complete: a quick look for a second one the detector did not see. Otherwise look everywhere.
-      const quick = nails.length >= 5 * Math.max(1, hands.length)
-      let free = 0
-      for (const n of quick ? oneEach(this.scan(net, levels, sweep(nails, W, H))) : this.search(net, levels, W, H)) {
-        if (nails.length >= 12 || nails.some((o) => Math.hypot(o.cx - n.cx, o.cy - n.cy) < 0.6 * Math.max(o.len, o.wid))) continue
-        const finger = FREE_FINGERS[free % FREE_FINGERS.length]
-        nails.push({ ...n, key: `free${free++}:${finger}`, finger, side: 1 })
-      }
-    }
-    const rulers = hands.map((h) => rulerOf(h, W, H)).filter(Boolean)
     this.face = null
-    nails = nails.filter((n) => nailSized(n, rulers) && (n.hand || nearestTip(n, rulers)?.off < BESIDE || this.onFace(n) < FACE))
-    const palms = hands.map((h) => fingerBones(h, W, H).index.palm)
-    // on the closer look two fingers may turn out to share one nail: the surer reading stays
-    const found = dropDoubles(this.fine(net, levels, nails).map((nail) => ({ nail })), ({ nail }) => -nail.conf).map((f) => f.nail)
-    return this.lit(fivePerHand(sameHands(found, [], palms), hands.length))
+    let hands = seen
+    let rulers = []
+    const work = [] // { from: the find, last: what the closer look made of it, sure }
+    const known = () => work.map((w) => w.last)
+    const clear = (nails) => nails.filter((n) => n.conf >= SURE_LEAD)
+    const stones = []
+    const stone = ({ from, last }) => !from.hand && last.conf < SURE_GEM && whereJewelleryIs(last, rulers) && !(last.tip && Math.hypot(...last.tip) > SURE_STONE)
+    /** A closer look at these finds; returns those that are nails and new. */
+    const keep = (found) => {
+      const possible = found.filter((n) => nailSized(n, rulers) && nailSizedAway(n, rulers, known()) && (n.hand || nearestTip(n, rulers)?.off < BESIDE || this.onFace(n) < FACE))
+      const look = possible.map((n) => ({ from: n, last: n, sure: false }))
+      for (const fills of CLOSE) this.closer(net, levels, [...work, ...look], fills)
+      stones.push(...look.filter((w) => w.sure && stone(w)).map((w) => w.last))
+      // two finds may turn out to be one nail: the surer reading stays
+      const fresh = dropDoubles(look.filter((w) => w.sure && !stone(w)).map((w) => ({ w, nail: w.last })), ({ nail }) => -nail.conf, nailOrPart).filter(({ nail }) => !known().some((o) => nailOrPart(o, nail)))
+      const best = fresh.slice(0, Math.max(0, MOST - work.length)) // the surest ones come first
+      work.push(...best.map(({ w }) => w))
+      // a clear nail that is far too big for its hand: the hand was measured wrongly (half hidden), it tells no sizes
+      rulers = rulers.filter((r) => clear(known()).every((n) => nailSized(n, [r])))
+      return best.map(({ nail }) => nail)
+    }
+    const skins = () => clear(known()).map((n) => this.lightOf(n)?.skinLab).filter(Boolean)
+    /** The same for what these tiles show and belongs to no found finger. */
+    let free = 0
+    const been = []
+    const search = (tiles, sure = SURE_FREE) => {
+      const found = []
+      const fresh = tiles.filter((t) => !been.some((o) => Math.hypot(o.cx - t.cx, o.cy - t.cy) < 0.25 * t.side && o.side > 0.75 * t.side && o.side < 1.35 * t.side && Math.abs(o.ux * t.ux + o.uy * t.uy) > 0.7))
+      been.push(...fresh)
+      for (const n of oneEach(this.scan(net, levels, fresh, skins()))) {
+        if (found.length >= AT_ONCE || [...known(), ...stones, ...found].some((o) => Math.hypot(o.cx - n.cx, o.cy - n.cy) < 0.6 * Math.max(o.len, o.wid))) continue
+        const finger = FREE_FINGERS[free % FREE_FINGERS.length]
+        found.push({ ...n, key: `free${free++}:${finger}`, finger, side: 1, sure })
+      }
+      return keep(found)
+    }
+
+    const take = (list) => {
+      hands = list
+      rulers = list.map((h) => rulerOf(h, W, H)).filter(Boolean)
+    }
+    const onFingers = () => {
+      const keys = handKeys(hands)
+      const found = []
+      hands.forEach((hand, i) => {
+        const bones = fingerBones(hand, W, H)
+        const side = dorsalScore(hand.landmarks, hand.handedness, W, H)
+        const jobs = FINGER_KEYS.map((finger) => ({ key: `${keys[i]}:${finger}`, finger, bone: bones[finger], hand, side, tile: fingerTile(bones[finger], finger), most: bones[finger].len, still: true }))
+        this.look(net, levels, jobs, (job, p) => {
+          const nail = this.pick(job, p)
+          if (nail) found.push({ job, nail })
+        })
+      })
+      keep(dropDoubles(found).map(({ job, nail }) => ({ ...nail, hand: job.hand, side: job.side })))
+    }
+
+    let first = seen
+    for (let next = seen; next && !work.length; next = work.length ? null : more()) {
+      if (!first.length) first = next
+      take(next)
+      onFingers()
+    }
+    if (!work.length) take([]) // palms, or no hands at all: they do not tell how big a nail is
+    // not every finger is there: the whole picture, coarse at first, finer while nothing is known
+    const missing = () => work.length < 5 * Math.max(1, hands.length)
+    const all = (sizes, between, dir = null) => sizes.flatMap((across) => scanTiles(W, H, across, dir, 0.08, between))
+    if (missing()) search(all([2, 3, 5]))
+    // the network hardly sees a nail that lies on its side (a thumb): once more with turned tiles
+    if (missing()) search(all([2, 3, 5], false, ACROSS), SURE_ACROSS)
+    if (!work.length) search([...all([4, 7]), ...all([3, 5], true)])
+    // one nail leads to the next
+    const around = (nails) => {
+      for (let next = clear(nails); next.length && work.length < MOST; ) next = clear(search(next.flatMap((n) => aroundTiles(n, W, H))))
+    }
+    around(known())
+    if (work.length < 10) {
+      // wherever there is skin like beside these nails, in their size: the thumb, the other hand
+      const skin = this.probe.skinNear(skins())
+      around(search(sweep(clear(known()), W, H, 14).filter((t) => PLACES.filter(([x, y]) => skin(...fromTile(t, x, y))).length > 2)))
+    }
+
+    const nails = dropDoubles(work.map((w) => ({ nail: this.finish(levels, w.last, w.from) })), ({ nail }) => -nail.conf, nailOrPart).map((f) => f.nail)
+    return { nails: this.lit(fivePerHand(sameHands(inCompany(nails)), hands.length)), hands: hands.length ? hands : first }
   }
 
   /** Reads the light on every nail; all nails of a picture are lit by the same lamps. */
@@ -793,13 +905,25 @@ export class NailFinder {
     })
   }
 
-  /** Second, closer look at every nail (four readings averaged), then the outline is moved onto the colour edge. */
+  /** Second, closer look at every nail, then the outline is moved onto the colour edge. */
   fine(net, levels, nails) {
-    const work = nails.map((n) => ({ from: n, last: n, ok: true }))
-    for (const fill of [0.5, 0.46]) {
-      const beside = (w) => work.filter((o) => o.ok && o !== w).map((o) => [o.last.cx, o.last.cy])
+    const work = nails.map((n) => ({ from: n, last: n, sure: false }))
+    for (const fills of CLOSE) this.closer(net, levels, work, fills)
+    return work.filter((w) => w.sure).map((w) => this.finish(levels, w.last, w.from))
+  }
+
+  /**
+   * One closer look at the nails that are not sure yet: twice, each time straight and mirrored. The first look may have
+   * taken the fingertip next to a nail for it: a nail that does not sit whole in the middle of its tile is looked at again there.
+   */
+  closer(net, levels, all, fills) {
+    const work = all.filter((w) => !w.sure)
+    for (const w of work) Object.assign(w, { last: w.from, ok: true })
+    const again = fills.at(-1)
+    for (const [i, fill] of [...fills, again, again].entries()) {
+      const beside = (w) => all.filter((o) => (o.ok || o.sure) && o !== w).map((o) => [o.last.cx, o.last.cy])
       const jobs = work
-        .filter((w) => w.ok)
+        .filter((w) => w.ok && (i < fills.length || !sitsWell(w.last)))
         .map((w) => ({ w, key: w.from.key, finger: w.from.finger, others: beside(w), sum: new Float32Array(N), count: 0, still: true, tile: makeTile(w.last.cx, w.last.cy, Math.max(w.last.len, w.last.wid) / fill, w.last.ux, w.last.uy, { finger: w.from.finger }) }))
       for (const mirror of [false, true]) {
         this.look(
@@ -820,7 +944,7 @@ export class NailFinder {
         else job.w.ok = false
       }
     }
-    return work.filter((w) => w.last !== w.from && w.last.conf >= (w.from.hand ? SURE_HAND : w.from.asked ? 0 : SURE_FREE)).map((w) => this.finish(levels, w.last, w.from))
+    for (const w of work) w.sure = w.ok && w.last.conf >= (w.from.hand ? SURE_HAND : w.from.asked ? 0 : (w.from.sure ?? SURE_FREE))
   }
 
   finish(levels, nail, from) {
@@ -870,6 +994,7 @@ export class NailFinder {
 /** Does the middle of nail `a` lie on nail `b`? */
 const within = (a, b) => Math.abs((a.cx - b.cx) * b.ux + (a.cy - b.cy) * b.uy) < 0.5 * b.len && Math.abs((a.cy - b.cy) * b.ux - (a.cx - b.cx) * b.uy) < 0.5 * b.wid
 
+const sitsWell = ({ cx, cy, len, wid, tile }) => Math.max(len, wid) < 0.6 * tile.side && Math.hypot(cx - tile.cx, cy - tile.cy) < 0.15 * tile.side // all of it is in its tile, in the middle
 const sameNail = (a, b) => Math.hypot(a.cx - b.cx, a.cy - b.cy) < 0.225 * Math.min(a.len + a.wid, b.len + b.wid)
 
 /**
@@ -897,10 +1022,10 @@ export function claim(found, known) {
 }
 
 /** Tiles over the whole frame in the size and the way that suit the nails known so far. */
-function sweep(nails, W, H) {
+function sweep(nails, W, H, finest = 6) {
   if (!nails.length) return []
   const side = median(nails.map((n) => Math.max(n.len, n.wid))) / 0.32
-  const across = clamp((Math.max(W, H) / side - 0.22) / 0.78, 1.5, 6)
+  const across = clamp((Math.max(W, H) / side - 0.22) / 0.78, 1.5, finest)
   const dir = pointing(nails.map((n) => ({ ...n, score: 1 })))
   return [...scanTiles(W, H, across, dir, 0.08), ...scanTiles(W, H, across, dir, 0.08, true)]
 }
@@ -908,10 +1033,13 @@ function sweep(nails, W, H) {
 const offBone = ({ job, nail }) => Math.hypot(nail.cx - job.tile.cx, nail.cy - job.tile.cy) / job.bone.len
 
 /** Two fingers may not paint the same nail: the one that expected it closer keeps it. */
-export function dropDoubles(found, cost = offBone) {
+export function dropDoubles(found, cost = offBone, same = sameNail) {
   const list = found.slice().sort((a, b) => cost(a) - cost(b))
-  return list.filter((f, i) => !list.slice(0, i).some((o) => sameNail(o.nail, f.nail)))
+  return list.filter((f, i) => !list.slice(0, i).some((o) => same(o.nail, f.nail)))
 }
+
+/** One nail, or a nail and a part of it (photo: the closer look at something beside a nail may end up on that nail). */
+export const nailOrPart = (a, b) => sameNail(a, b) || within(a, b) || within(b, a)
 
 /** The way most of these nails point (the thumb may lie across), or null. */
 export function pointing(nails) {
@@ -965,9 +1093,13 @@ export function oneEach(seen) {
   return out
 }
 
-/** A hand has five nails. With more than that in the picture, the least sure ones are fingertips, knuckles or lamps. */
+/**
+ * A hand has five nails. With more than that in the picture, the least sure ones are fingertips, knuckles or lamps.
+ * Seven clear nails are two hands, also when the hand detector saw only one (six may be five and a mistake).
+ */
 export function fivePerHand(nails, hands) {
-  const most = 5 * Math.max(1, hands)
+  const clear = nails.filter((n) => n.conf >= SURE_LEAD).length
+  const most = 5 * Math.max(1, hands, Math.ceil((clear - 1) / 5))
   if (nails.length <= most) return nails
   const weak = nails.filter((n) => n.conf < (hands ? 0.85 : 0.82)).sort((a, b) => a.conf - b.conf)
   const drop = new Set(weak.slice(0, nails.length - most))
@@ -976,20 +1108,28 @@ export function fivePerHand(nails, hands) {
 
 /**
  * Nails of one picture have about the same size. Something found without a hand that does not fit in is no nail
- * (a lamp, the light between two fingers). `known` = sizes of nails that are already followed, `palms` = palm widths,
- * `clear` = how sure a small one must be.
+ * (a lamp, the light between two fingers). `known` = sizes of nails that are already followed, `clear` = how sure a
+ * small one must be.
  */
-export function sameHands(nails, known = [], palms = [], clear = 0.9) {
+export function sameHands(nails, known = [], clear = 0.9) {
   const size = (n) => Math.sqrt(n.len * n.wid)
   const free = (n) => !n.key || n.key.startsWith('free')
   const ofHands = nails.filter((n) => !free(n)).map(size)
   const sizes = [...known, ...(ofHands.length > 1 ? ofHands : nails.map(size))]
   const usual = sizes.length > 2 ? median(sizes) : 0
-  const low = Math.max(0.45 * usual, palms.length ? 0.05 * Math.min(...palms) : 0)
-  const high = Math.min(usual ? 2.2 * usual : Infinity, palms.length ? 0.45 * Math.max(...palms) : Infinity)
   // a small one must be a very clear nail: skin seen through a ring looks a little like one
-  const fits = (n) => size(n) > low && size(n) < high && (size(n) > 0.65 * usual || (n.conf ?? 1) > clear)
+  const fits = (n) => !usual || (size(n) > 0.45 * usual && size(n) < 2.2 * usual && (size(n) > 0.65 * usual || (n.conf ?? 1) > clear))
   return nails.filter((n) => !free(n) || fits(n))
+}
+
+/**
+ * Photo: a find on no finger of a found hand that is not quite clear counts only near a clear nail of about its size.
+ * Nails come together; a ring stone, a pearl or a lamp stands alone.
+ */
+export function inCompany(nails, clear = SURE_LEAD) {
+  const size = (n) => Math.sqrt(n.len * n.wid)
+  const together = (a, b) => size(a) < 1.8 * size(b) && size(b) < 1.8 * size(a) && Math.hypot(a.cx - b.cx, a.cy - b.cy) < 9 * Math.max(size(a), size(b))
+  return nails.filter((n) => n.hand || n.conf >= clear || nails.some((o) => o !== n && o.conf >= clear && together(o, n)))
 }
 
 /** Half-size copies, so small tiles are cut from a smooth picture and never look pixelated to the network. */

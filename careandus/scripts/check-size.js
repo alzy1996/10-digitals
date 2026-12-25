@@ -15,7 +15,7 @@ const PARTS = [
   { name: 'Own networks for nails and hair (once per device)', folder: 'models', limit: 0.8 * MB },
   { name: 'App', folder: '', limit: 2 * MB },
 ];
-const OWN_MODELS = new Set(['models/nailnet-v2.tflite', 'models/hairnet-v1.tflite']); // small and ours; every other model comes from a pinned CDN
+const OWN_MODELS = new Set(['models/nailnet-v3.tflite', 'models/hairnet-v1.tflite']); // small and ours; every other model comes from a pinned CDN
 const MODEL_EXT = new Set(['.tflite', '.task', '.onnx', '.wasm', '.bin', '.safetensors', '.pb', '.h5']);
 const COMPRESSED = new Set(['.woff2', '.woff', '.png', '.jpg', '.jpeg', '.webp', '.mp4']);
 

@@ -244,16 +244,18 @@ export class TryOnEngine {
     const token = ++this.fitToken
     this.onFit({ stage: 'start', p: 0 })
     let hands = []
+    let more // other views of the photo, for hands the first look did not find
     try {
-      hands = (await detectImage(c)).hands
+      ;({ hands, more } = await detectImage(c))
+      // without the nail network nothing can check a hand: only the first other view (a border around the photo) is safe
+      if (!this.net && !hands.length) hands = more() || []
     } catch (e) {
       console.warn('[engine] photo detect failed', e)
     }
-    this.hands = hands
     const t0 = performance.now()
     let nails = []
     try {
-      if (this.net) nails = this.finder.photo(this.net, c, W, H, hands, handKeys(hands))
+      if (this.net) ({ nails, hands } = this.finder.photo(this.net, c, W, H, hands, more))
     } catch (e) {
       console.warn('[engine] nail network failed on this photo', e)
     }
@@ -261,6 +263,7 @@ export class TryOnEngine {
     if (!this.net) nails = this.guessed(hands, W, H)
     else if (this.opts.forceVisible) nails = this.addGuessed(nails, hands, W, H)
     if (token !== this.fitToken) return
+    this.hands = hands
     this.photoNails = nails
     this.photoWhite = findAutoWhite(this.photoImageData(720).img)
     this.updateScene(nails)
