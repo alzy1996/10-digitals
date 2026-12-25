@@ -6,12 +6,15 @@ import Chip, { Tag } from '../components/Chip.jsx';
 import HairStage from '../components/HairStage.jsx';
 import LengthTape from '../components/LengthTape.jsx';
 import Slider from '../components/Slider.jsx';
+import StyleRail from '../components/StyleRail.jsx';
+import LiveMirror from '../components/LiveMirror.jsx';
 import { useT } from '../lib/i18n/useT.js';
 import { useApp } from '../hooks/useApp.jsx';
 import { useSession } from '../hooks/useSession.jsx';
 import { useCatalog } from '../hooks/useCatalog.js';
 import { useStageData } from '../hooks/useStage.js';
 import { useConsultation } from '../hooks/useConsultation.js';
+import { hairstyleForCut, hairstyleOf, useWear } from '../hooks/useWear.js';
 import { useSnackbar } from '../components/Snackbar.jsx';
 import {
   lookDrawParams,
@@ -41,7 +44,10 @@ export default function S10CutStudio() {
   const consultation = useConsultation();
   const fringeRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(false);
   const look = session.look;
+  const worn = useWear(data, look.wear);
+  const dressed = Boolean(worn?.style); // not when her own hair is in the way
   const profile = session.profile;
   const rd = data?.renderData;
   const mmPerPx = profile?.scale.mmPerPx || (rd ? 300 / rd.height : 0.3);
@@ -62,7 +68,7 @@ export default function S10CutStudio() {
 
   const params = useMemo(() => {
     if (!data || !profile) return null;
-    if (!look.shadeId) return { tech: 0, light: undefined };
+    if (!look.shadeId) return { tech: 0, natural: rd.hairLab };
     return lookDrawParams({ look, catalog, profile, renderData: rd, aux: data.aux, swatchesById: app.swatchesById, scannedLevels: app.scannedLevels, ctx: { metallicTest: session.metallicTest } });
   }, [data, profile, look, catalog, rd, app.swatchesById, app.scannedLevels, session.metallicTest]);
 
@@ -71,7 +77,7 @@ export default function S10CutStudio() {
     const c = fringeRef.current;
     c.width = rd.width;
     c.height = rd.height;
-    const hairLab = params?.target || [rd.zones.midL, rd.zones.midLab[1], rd.zones.midLab[2]];
+    const hairLab = params?.target || [rd.zones.midL, rd.hairLab[1], rd.hairLab[2]];
     drawFringe(c, fringe, rd, hairLab);
   }, [fringe, rd, params]);
 
@@ -80,6 +86,13 @@ export default function S10CutStudio() {
   const setLine = (y) => {
     const { newCm: n } = newLengthFromY({ y: Math.max(rd.hairlineY || 0, Math.min(tipY, y)), tipY, currentCm, mmPerPx });
     session.setLook({ lengthCm: Math.max(2, n) });
+  };
+  // a hairstyle picture brings its own cut along, and the cut its length
+  const wearIt = (id) => {
+    const cutId = hairstyleOf(id)?.cuts.find((c) => catalog.cuts.some((x) => x.id === c));
+    const r = cutId && ranked.find((x) => x.id === cutId);
+    session.setLook({ wear: id, ...(cutId ? { cutId } : {}), ...(r ? { lengthCm: Math.min(currentCm, r.targetCm) } : {}) });
+    if (id) consultation.ensure();
   };
   const deltaCm = roundLengthCm(newCm - currentCm);
   const dryCm = dryLength(newCm, shrink);
@@ -108,30 +121,31 @@ export default function S10CutStudio() {
       <TopBar title={t('cut.title')} step={t('flow.step', { n: 6, total: 7 })} />
       <div className="tablet:flex tablet:items-start tablet:gap-6">
         <div className="tablet:sticky tablet:top-20 tablet:w-[70%]">
-          <HairStage data={data} params={params} className="max-h-[62dvh] tablet:max-h-[82dvh]" label={t('cut.canvas')}>
-            <canvas ref={fringeRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />
-            {sil ? (
+          <HairStage data={data} params={params} worn={worn} className="max-h-[62dvh] tablet:max-h-[82dvh]" label={t('cut.canvas')}>
+            <canvas ref={fringeRef} className={`pointer-events-none absolute inset-0 h-full w-full ${dressed ? 'hidden' : ''}`} aria-hidden />
+            {sil && !dressed ? (
               <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
                 <path d={sil.outline} fill="none" stroke="rgba(251,248,244,.92)" strokeWidth={Math.max(1.5, W / 360)} strokeDasharray={`${W / 70} ${W / 110}`} />
                 {sil.layers ? <path d={sil.layers} fill="none" stroke="var(--clay)" strokeWidth={Math.max(1, W / 500)} /> : null}
               </svg>
             ) : null}
-            <LengthTape imgW={W} imgH={H} y={lineY} onChange={setLine} mmPerPx={mmPerPx} deltaCm={deltaCm} dryCm={dryCm} newCm={newCm} x0={W * 0.12} x1={W * 0.88} />
+            {/* the tape lies on her own hair; with a new hairstyle on, the buttons below set the length */}
+            {dressed ? null : <LengthTape imgW={W} imgH={H} y={lineY} onChange={setLine} mmPerPx={mmPerPx} deltaCm={deltaCm} dryCm={dryCm} newCm={newCm} x0={W * 0.12} x1={W * 0.88} />}
             {data.shortened ? <span className="absolute top-3 rounded-full bg-surface px-3 py-1 text-xs font-semibold ltr:left-3 rtl:right-3">{t('cut.quickPreview')}</span> : null}
           </HairStage>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div className="card p-3">
+            <div className="card px-1 py-3">
               <div className="label">{t('cut.now')}</div>
-              <div className="num text-lg font-semibold">≈ {formatCm(currentCm, lang)}</div>
+              <div className="num whitespace-nowrap text-lg font-semibold">≈ {formatCm(currentCm, lang)}</div>
             </div>
-            <div className="card p-3">
+            <div className="card px-1 py-3">
               <div className="label">{t('cut.new')}</div>
-              <div className="num text-lg font-semibold text-plum">{formatCm(newCm, lang)}</div>
-              <div className="num text-xs text-ink2">{deltaCm <= 0 ? '−' : '+'}{formatCm(Math.abs(deltaCm), lang)}</div>
+              <div className="num whitespace-nowrap text-lg font-semibold text-plum">{formatCm(newCm, lang)}</div>
+              <div className="num text-xs text-ink2">{['−', '', '+'][Math.sign(deltaCm) + 1]}{formatCm(Math.abs(deltaCm), lang)}</div>
             </div>
-            <div className="card p-3">
+            <div className="card px-1 py-3">
               <div className="label">{t('cut.dry')}</div>
-              <div className="num text-lg font-semibold">≈ {formatCm(dryCm, lang)}</div>
+              <div className="num whitespace-nowrap text-lg font-semibold">≈ {formatCm(dryCm, lang)}</div>
               <div className="num text-xs text-ink2">{t('cut.shrinkShort', { pct: shrink })}</div>
             </div>
           </div>
@@ -141,19 +155,31 @@ export default function S10CutStudio() {
 
         <div className="mt-5 tablet:mt-0 tablet:w-[30%]">
           <div className="card mb-4 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="label">{t('cut.currentLength')}</span>
-              <div className="flex items-center gap-2">
-                <button type="button" aria-label="−" className="press grid min-h-tap min-w-tap place-items-center rounded-full border border-line" onClick={() => session.patch({ profile: applyOverride(profile, 'hair.lengthCm', Math.max(2, currentCm - 1)) })}>
-                  <Icon name="minus" />
-                </button>
-                <span className="num min-w-[64px] text-center font-semibold">{formatCm(currentCm, lang)}</span>
-                <button type="button" aria-label="+" className="press grid min-h-tap min-w-tap place-items-center rounded-full border border-line" onClick={() => session.patch({ profile: applyOverride(profile, 'hair.lengthCm', Math.min(120, currentCm + 1)) })}>
-                  <Icon name="plus" />
-                </button>
+            {[
+              ['cut.currentLength', currentCm, (v) => session.patch({ profile: applyOverride(profile, 'hair.lengthCm', Math.max(2, Math.min(120, v))) })],
+              ['cut.new', newCm, (v) => session.setLook({ lengthCm: Math.max(2, Math.min(currentCm, v)) })],
+            ].map(([label, cm, set]) => (
+              <div key={label} className="flex items-center justify-between gap-2 py-1">
+                <span className="label">{t(label)}</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" aria-label="−" className="press grid min-h-tap min-w-tap place-items-center rounded-full border border-line" onClick={() => set(cm - 1)}>
+                    <Icon name="minus" />
+                  </button>
+                  <span className="num min-w-[64px] text-center font-semibold">{formatCm(cm, lang)}</span>
+                  <button type="button" aria-label="+" className="press grid min-h-tap min-w-tap place-items-center rounded-full border border-line" onClick={() => set(cm + 1)}>
+                    <Icon name="plus" />
+                  </button>
+                </div>
               </div>
-            </div>
+            ))}
             {currentCm < 12 ? <p className="mt-2 text-xs text-warn">{t('cut.tiedBack')}</p> : null}
+          </div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-lg">{t('live.on_photo')}</h2>
+            <Chip icon="camera" onClick={() => setLive(true)}>{t('color.live')}</Chip>
+          </div>
+          <div className="mb-4 overflow-hidden px-4 -mx-4">
+            <StyleRail value={look.wear || null} onPick={wearIt} />
           </div>
           <h2 className="mb-2 text-lg">{t('cut.cuts')}</h2>
           <div className="no-scrollbar mb-4 flex max-h-[38vh] flex-wrap gap-2 overflow-y-auto">
@@ -162,7 +188,7 @@ export default function S10CutStudio() {
                 key={r.id}
                 selected={cut?.id === r.id}
                 onClick={() => {
-                  session.setLook({ cutId: r.id, lengthCm: Math.min(currentCm, r.targetCm), fringeId: r.fringe?.id || look.fringeId });
+                  session.setLook({ cutId: r.id, lengthCm: Math.min(currentCm, r.targetCm), fringeId: r.fringe?.id || look.fringeId, ...(look.wear ? { wear: hairstyleForCut(r.cut)?.id || null } : {}) });
                   consultation.ensure();
                 }}
               >
@@ -216,6 +242,20 @@ export default function S10CutStudio() {
           </div>
         </div>
       </div>
+      {live ? (
+        <LiveMirror
+          catalog={catalog}
+          look={look}
+          swatchesById={app.swatchesById}
+          tab="style"
+          onClose={() => setLive(false)}
+          onUse={(x) => {
+            if (x.wear !== (look.wear || null)) wearIt(x.wear);
+            session.setLook({ shadeId: x.shadeId, technique: x.technique });
+            setLive(false);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

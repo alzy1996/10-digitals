@@ -8,6 +8,8 @@ export const MP_WASM_CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision
 export const MODELS = {
   faceLandmarker:
     'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+  faceDetector:
+    'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
   multiclass:
     'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite',
   hair: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite',
@@ -38,6 +40,12 @@ export const CACHE_HOSTS = [
   { prefix: 'https://cas-bridge.xethub.hf.co/', cache: 'khusla-lazy-models' },
   { prefix: 'https://cdn-lfs.hf.co/', cache: 'khusla-lazy-models' },
 ];
+
+/**
+ * Caching rule for one host. The service worker is written out as text, so a rule may not use a variable from
+ * vite.config.js: `({ url }) => url.href.startsWith(prefix)` would lose `prefix`. A regular expression is kept whole.
+ */
+export const startsWith = (prefix) => new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}`);
 
 // Dev/test override: VITE_MP_WASM_BASE lets a local copy of the wasm be used (e.g. offline QA).
 export function wasmBase(env = {}) {

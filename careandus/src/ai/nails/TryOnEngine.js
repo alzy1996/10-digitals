@@ -1,14 +1,20 @@
-// Orchestrates camera/photo → hand AI → nail fit → WebGL render. UI-agnostic (React talks to it via callbacks).
+// Orchestrates camera/photo -> hand AI -> nail network -> WebGL render. UI-agnostic (React talks to it via callbacks).
+// Live rule: one video frame is copied once, and that same copy is searched, measured and drawn. The polish
+// and the hand on the screen always belong to the same moment, however slow the phone is.
 import { loadHandTracker, detectVideo, detectImage } from './handTracker.js'
-import { estimateNails, refineNail, NailTracker, handKeys, fingerSpacing, FINGER_CHAINS } from './nailGeometry.js'
-import { samPerfectFit, samEnabled } from './segmentation/samFit.js'
+import { handKeys, dorsalScore } from './nailGeometry.js'
+import { loadNailNet } from './tracking/nailNet.js'
+import { loadFaceGuard } from './tracking/faceGuard.js'
+import { NailFinder, FINE } from './tracking/NailFinder.js'
+import { TILE, SLOTS, fingerBones, guessNail, makeTile } from './tracking/nailTiles.js'
+import { carryMap, warpMask } from './tracking/nailPose.js'
 import { sceneFromSkin, sceneFromWhite, median } from './lib/color.js'
 import { findAutoWhite } from './skinAnalysis.js'
-import { segmenterEnabled, segmentNails, refineWithMask } from './segmentation/nailSegmenter.js'
 import { NailRenderer } from './render/NailRenderer.js'
 
 const PHOTO_MAX = 1600 // photo / HD capture cap
-const FIT_W = 360 // width of the small frame used for Smart Fit pixel sampling
+const LIVE_MAX = 1280 // live picture cap, long side
+const BUDGET = 30 // ms per live frame before the hand detector gets a break
 
 export class TryOnEngine {
   constructor(canvas, { onStatus, onFrame, onFit } = {}) {
@@ -16,26 +22,27 @@ export class TryOnEngine {
     this.onStatus = onStatus || (() => {})
     this.onFrame = onFrame || (() => {})
     this.onFit = onFit || (() => {})
-    this.calib = {} // { Left: { index: {start, end, widthOfSpacing} }, Right: {...} } learned from Perfect Fit
-    this.fitToken = 0
-    this.scene = null // { cast, sat } read from the skin
     this.renderer = new NailRenderer(canvas)
-    this.tracker = new NailTracker()
+    this.finder = new NailFinder()
+    this.net = null
+    this.scene = null // { cast, sat } read from the skin
     this.design = null
-    this.opts = { exposure: 1, illum: [1, 1, 1], tilt: [0, 0], showOriginal: false, showEdges: false, forceVisible: false, smartFit: true }
+    this.opts = { exposure: 1, illum: [1, 1, 1], tilt: [0, 0], showOriginal: false, showEdges: false, forceVisible: false }
     this.mode = 'idle' // 'live' | 'photo'
     this.video = null
     this.raf = 0
+    this.frame = document.createElement('canvas') // the one copy of the current video frame
+    this.fctx = this.frame.getContext('2d', { alpha: false })
     this.photo = null // HTMLCanvasElement holding the still image
     this.photoNails = [] // detected (photo mode)
     this.overrides = new Map() // key -> nail (fine-tuned)
     this.removed = new Set()
     this.manual = [] // manually added nails
     this.hands = []
+    this.fitToken = 0
     this.lastStatus = ''
-    this.fitCanvas = document.createElement('canvas')
-    this.fitCtx = this.fitCanvas.getContext('2d', { willReadFrequently: true })
-    this.frameCount = 0
+    this.cost = { hand: 0, nail: 0 }
+    this.sinceHand = 99
     this.fps = 0
     this._fpsT = performance.now()
     this._fpsN = 0
@@ -44,7 +51,16 @@ export class TryOnEngine {
 
   async init() {
     this.status('loading_ai')
+    const net = loadNailNet().catch((e) => {
+      console.warn('[engine] nail network not available, drawing nails from the hand landmarks', e)
+      return null
+    })
     await loadHandTracker()
+    this.net = await net
+    // keeps polish off faces; it comes last and the mirror does not wait for it
+    loadFaceGuard()
+      .then((find) => (this.finder.faces = find))
+      .catch((e) => console.warn('[engine] face detector not available', e))
     this.status('ready')
   }
 
@@ -72,12 +88,23 @@ export class TryOnEngine {
     this.stop()
     this.fitToken++
     this.renderer.clearMask()
+    this.finder.reset()
+    this.lastLiveNails = []
+    this.scene = null
+    this.sinceHand = 99
     this.mode = 'live'
     this.video = video
-    this.tracker.reset()
+    const run = (this.run = (this.run || 0) + 1)
     const loop = async () => {
-      if (this.mode !== 'live') return
-      await this.liveStep()
+      if (this.mode !== 'live' || run !== this.run) return
+      try {
+        await this.liveStep()
+      } catch (e) {
+        // one bad frame must never freeze the mirror
+        console.warn('[engine] frame skipped', e)
+        this.finder.reset()
+      }
+      if (this.mode !== 'live' || run !== this.run) return
       this.raf = requestAnimationFrame(loop)
     }
     this.raf = requestAnimationFrame(loop)
@@ -86,54 +113,77 @@ export class TryOnEngine {
   async liveStep() {
     const v = this.video
     if (!v || v.readyState < 2 || !v.videoWidth) return
-    const t = performance.now()
     if (v.currentTime === this._lastVideoTime && !this.dirty) return
     this._lastVideoTime = v.currentTime
     this.dirty = false
-    const W = v.videoWidth
-    const H = v.videoHeight
-    let res
-    try {
-      res = await detectVideo(v, t)
-    } catch (e) {
-      console.warn('[engine] detect failed', e)
-      return
+    await this.step(v, v.videoWidth, v.videoHeight, performance.now())
+  }
+
+  /** Analyse and draw one picture of the live stream. Everything below works on the same copy of it. */
+  async step(source, sw, sh, t) {
+    const k = Math.min(1, LIVE_MAX / Math.max(sw, sh))
+    const W = Math.round(sw * k)
+    const H = Math.round(sh * k)
+    const c = this.frame
+    if (c.width !== W || c.height !== H) {
+      c.width = W
+      c.height = H
     }
-    // MediaPipe gives normalized coords; nails are computed in video px = render px
-    this.hands = res.hands
-    let nails = []
-    if (res.hands.length) {
-      const keys = handKeys(res.hands)
-      let img = null
-      let s = 0
-      if (this.opts.smartFit) {
-        s = FIT_W / W
-        this.fitCanvas.width = FIT_W
-        this.fitCanvas.height = Math.round(H * s)
-        this.fitCtx.drawImage(v, 0, 0, this.fitCanvas.width, this.fitCanvas.height)
-        img = this.fitCtx.getImageData(0, 0, this.fitCanvas.width, this.fitCanvas.height)
+    this.fctx.drawImage(source, 0, 0, W, H)
+
+    // the hand detector may skip frames on slower phones; the nail network never does
+    const total = this.cost.hand + this.cost.nail
+    const every = !this.net || total < BUDGET ? 1 : total < BUDGET * 1.7 ? 2 : 3
+    const live = this.lastLiveNails || []
+    const weak = !live.length || live.some((n) => n.alpha < 0.95 && !n.key.startsWith('free'))
+    let hands = null
+    if (++this.sinceHand >= every || weak) {
+      const a = performance.now()
+      try {
+        hands = (await detectVideo(c, t)).hands
+        this.hands = hands
+        this.sinceHand = 0
+      } catch (e) {
+        console.warn('[engine] hand detection failed', e)
+        return
       }
-      res.hands.forEach((h, i) => {
-        let ns = estimateNails(h, W, H, { handKey: keys[i], forceVisible: this.opts.forceVisible, calib: this.calib[h.handedness] })
-        if (img) ns = ns.map((n) => (n.alpha > 0.05 ? refineNail(n, img, h.landmarks, W, H, s) : n))
-        nails.push(...ns)
-      })
+      this.cost.hand += (performance.now() - a - this.cost.hand) * 0.15
     }
-    nails = this.tracker.update(nails, t)
+    const b = performance.now()
+    let nails
+    if (this.net) {
+      nails = this.finder.live(this.net, c, W, H, t, hands)
+      this.renderer.setAtlas(this.finder.atlas, TILE, SLOTS, 2)
+    } else nails = this.guessed(this.hands, W, H)
+    if (this.opts.forceVisible && this.net) nails = this.addGuessed(nails, this.hands, W, H)
+    this.cost.nail += (performance.now() - b - this.cost.nail) * 0.15
+
     this.updateScene(nails, 0.08)
-    const visible = nails.filter((n) => n.alpha > 0.3).length
-    if (!res.hands.length) this.status('no_hand')
-    else if (!visible) this.status('show_back')
-    else this.status('ok')
     this.lastLiveNails = nails
-    if (this.renderer.upload(v, W, H)) this.renderer.render(nails, this.design, { ...this.opts, ...this.sceneOpts(), time: t })
+    if (nails.some((n) => n.alpha > 0.3)) this.status('ok')
+    else this.status(this.hands.length ? 'show_back' : 'no_hand')
+    if (this.renderer.upload(c, W, H)) this.renderer.render(nails, this.design, { ...this.opts, ...this.sceneOpts(), time: t })
     this._fpsN++
     if (t - this._fpsT > 1000) {
       this.fps = Math.round((this._fpsN * 1000) / (t - this._fpsT))
       this._fpsN = 0
       this._fpsT = t
-      this.onFrame({ fps: this.fps, hands: res.hands.length })
+      this.onFrame({ fps: this.fps, hands: this.hands.length })
     }
+  }
+
+  /** Nails drawn from the finger bones alone: only when the network is missing or the customer insists. */
+  guessed(hands, W, H) {
+    const keys = handKeys(hands)
+    return hands.flatMap((h, i) => {
+      if (!this.opts.forceVisible && dorsalScore(h.landmarks, h.handedness, W, H) < 0) return []
+      return Object.entries(fingerBones(h, W, H)).map(([finger, bone]) => ({ ...guessNail(bone, finger), key: `${keys[i]}:${finger}`, finger, alpha: 1, side: 1 }))
+    })
+  }
+
+  addGuessed(nails, hands, W, H) {
+    const extra = this.guessed(hands, W, H).filter((g) => !nails.some((n) => Math.hypot(n.cx - g.cx, n.cy - g.cy) < 0.9 * Math.max(g.len, g.wid)))
+    return nails.concat(extra)
   }
 
   /** Freeze the current live frame into photo mode (customer can relax her arm). */
@@ -165,18 +215,21 @@ export class TryOnEngine {
     const c = document.createElement('canvas')
     c.width = Math.max(1, Math.round(sw * sc))
     c.height = Math.max(1, Math.round(sh * sc))
-    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height)
+    const g = c.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(source, 0, 0, c.width, c.height)
     this.photo = c
     this.mode = 'photo'
     this.overrides.clear()
     this.removed.clear()
     this.manual = []
+    this.photoNails = []
     this.status('analyzing')
     this.renderer.clearMask()
+    this.renderPhoto()
     await this.detectPhoto()
     this.renderPhoto()
     this.startPhotoAnimation()
-    if (this.opts.perfectFit !== false) this.perfectFit()
     return { width: c.width, height: c.height }
   }
 
@@ -184,82 +237,39 @@ export class TryOnEngine {
     const c = this.photo
     const W = c.width
     const H = c.height
-    let res
+    const token = ++this.fitToken
+    this.onFit({ stage: 'start', p: 0 })
+    let hands = []
     try {
-      res = await detectImage(c)
+      hands = (await detectImage(c)).hands
     } catch (e) {
       console.warn('[engine] photo detect failed', e)
-      res = { hands: [] }
     }
-    this.hands = res.hands
-    const keys = handKeys(res.hands)
-    const fitScale = Math.min(1, 720 / W)
-    const fc = document.createElement('canvas')
-    fc.width = Math.round(W * fitScale)
-    fc.height = Math.round(H * fitScale)
-    const fctx = fc.getContext('2d', { willReadFrequently: true })
-    fctx.drawImage(c, 0, 0, fc.width, fc.height)
-    const img = fctx.getImageData(0, 0, fc.width, fc.height)
+    this.hands = hands
+    const t0 = performance.now()
     let nails = []
-    res.hands.forEach((h, i) => {
-      let ns = estimateNails(h, W, H, { handKey: keys[i], forceVisible: this.opts.forceVisible })
-      if (this.opts.smartFit) ns = ns.map((n) => (n.alpha > 0.05 ? refineNail(n, img, h.landmarks, W, H, fitScale) : n))
-      nails.push(...ns)
-    })
-    if (segmenterEnabled()) {
-      try {
-        const mask = await segmentNails(c)
-        nails = refineWithMask(nails, mask, W, H)
-      } catch (e) {
-        console.warn('[engine] segmenter failed', e)
-      }
+    try {
+      if (this.net) nails = this.finder.photo(this.net, c, W, H, hands, handKeys(hands))
+    } catch (e) {
+      console.warn('[engine] nail network failed on this photo', e)
     }
+    const fitted = nails.length
+    if (!this.net) nails = this.guessed(hands, W, H)
+    else if (this.opts.forceVisible) nails = this.addGuessed(nails, hands, W, H)
+    if (token !== this.fitToken) return
     this.photoNails = nails
-    this.photoWhite = findAutoWhite(img)
+    this.photoWhite = findAutoWhite(this.photoImageData(720).img)
     this.updateScene(nails)
-    const visible = nails.filter((n) => n.alpha > 0.3).length
-    this.status(!res.hands.length ? 'no_hand_photo' : visible ? 'ok' : 'show_back')
+    this.dirty = true
+    this.status(nails.length ? 'ok' : hands.length ? 'show_back' : 'no_hand_photo')
+    this.onFit(fitted ? { stage: 'done', p: 1, fitted, ms: Math.round(performance.now() - t0) } : { stage: 'none', p: 1 })
   }
 
   /** Re-run detection with "always show nails" etc. */
   async redetect() {
     if (this.mode !== 'photo') return
-    this.renderer.clearMask()
     await this.detectPhoto()
     this.renderPhoto()
-    if (this.opts.perfectFit !== false) this.perfectFit()
-  }
-
-  /**
-   * AI Perfect Fit: pixel-precise outline for every nail (MobileSAM, on the device), then learn this person's
-   * nail proportions so the LIVE camera fits better too. Non-blocking; progress via onFit({stage, p}).
-   */
-  async perfectFit() {
-    if (this.mode !== 'photo' || !this.photo || !samEnabled()) return
-    const token = ++this.fitToken
-    const base = this.photoNails.filter((n) => n.alpha > 0.3)
-    if (!base.length) return
-    this.onFit({ stage: 'start', p: 0 })
-    try {
-      const res = await samPerfectFit(this.photo, this.photoNails, {
-        onProgress: (e) => token === this.fitToken && this.onFit(e),
-      })
-      if (token !== this.fitToken || this.mode !== 'photo') return
-      if (!res.mask || !res.fitted) {
-        this.onFit({ stage: 'none', p: 1 })
-        return
-      }
-      this.renderer.setMask(res.mask.data, res.mask.width, res.mask.height)
-      this.lastMask = res.mask
-      this.photoNails = res.nails
-      this.learnCalibration(res.nails)
-      this.dirty = true
-      this.renderPhoto()
-      this.onFit({ stage: 'done', p: 1, fitted: res.fitted, backend: res.backend, ms: res.ms })
-    } catch (e) {
-      console.warn('[engine] Perfect Fit unavailable', e)
-      if (token === this.fitToken) this.onFit({ stage: 'error', p: 1, error: String(e?.message || e) })
-    }
   }
 
   /**
@@ -274,10 +284,9 @@ export class TryOnEngine {
     const white = this.mode === 'photo' ? this.photoWhite : null
     const next = white ? sceneFromWhite(white, fromSkin.sat) : fromSkin
     if (smooth && this.scene) {
-      const k = smooth
       this.scene = {
-        cast: this.scene.cast.map((v, i) => v + (next.cast[i] - v) * k),
-        sat: this.scene.sat + (next.sat - this.scene.sat) * k,
+        cast: this.scene.cast.map((v, i) => v + (next.cast[i] - v) * smooth),
+        sat: this.scene.sat + (next.sat - this.scene.sat) * smooth,
       }
     } else this.scene = next
   }
@@ -287,36 +296,9 @@ export class TryOnEngine {
     return this.scene
   }
 
-  /** New customer: forget the previous person's learned nail proportions. */
+  /** New customer: forget the previous person's hands. */
   resetCalibration() {
-    this.calib = {}
-  }
-
-  learnCalibration(nails) {
-    const keys = handKeys(this.hands)
-    const W = this.photo.width
-    const H = this.photo.height
-    this.hands.forEach((h, i) => {
-      const spacing = fingerSpacing(h.landmarks, W, H)
-      const cal = { ...(this.calib[h.handedness] || {}) }
-      for (const n of nails) {
-        if (!n.maskId || !n.key.startsWith(keys[i] + ':')) continue
-        const ch = FINGER_CHAINS[n.finger]
-        const D = { x: h.landmarks[ch[2]].x * W, y: h.landmarks[ch[2]].y * H }
-        const T = { x: h.landmarks[ch[3]].x * W, y: h.landmarks[ch[3]].y * H }
-        const L = Math.hypot(T.x - D.x, T.y - D.y)
-        if (L < 4) continue
-        const ux = (T.x - D.x) / L
-        const uy = (T.y - D.y) / L
-        const proj = (x, y) => ((x - D.x) * ux + (y - D.y) * uy) / L
-        const start = proj(n.cx - n.ux * n.len * 0.5, n.cy - n.uy * n.len * 0.5)
-        const end = proj(n.cx + n.ux * n.len * 0.5, n.cy + n.uy * n.len * 0.5)
-        const wos = n.wid / Math.max(1, spacing[n.finger])
-        if (!(start > 0 && start < 1.2 && end > start + 0.2 && end < 2.2 && wos > 0.3 && wos < 1.4)) continue
-        cal[n.finger] = { start, end, widthOfSpacing: wos }
-      }
-      this.calib[h.handedness] = cal
-    })
+    this.finder.forget()
   }
 
   currentNails() {
@@ -330,8 +312,19 @@ export class TryOnEngine {
     return out
   }
 
+  /** Moved, turned or resized by hand: the real outline moves along. */
   setNail(key, nail) {
-    this.overrides.set(key, { ...nail, alpha: 1, maskId: 0 }) // moved by hand → analytic outline
+    const base = this.photoNails.find((n) => n.key === key) || this.manual.find((n) => n.key === key)
+    const next = { ...nail, alpha: 1 }
+    if (base?.mask) {
+      next.tile = makeTile(nail.cx, nail.cy, Math.max(nail.len, nail.wid) / 0.5, nail.ux, nail.uy, { finger: nail.finger })
+      next.mask = warpMask(base.mask, carryMap(next.tile, next, base.tile, base), new Float32Array(FINE * FINE), FINE, FINE)
+      const s = nail.wid / base.wid
+      next.left = base.left.map((v) => v * s)
+      next.right = base.right.map((v) => v * s)
+      next.basis = null
+    }
+    this.overrides.set(key, next)
     this.renderPhoto()
   }
 
@@ -340,15 +333,23 @@ export class TryOnEngine {
     this.renderPhoto()
   }
 
-  /** Add a nail at a point (photo px) using the median size of detected nails. */
+  /** Add a nail at a point (photo px): drawn at once, then the AI looks for the real nail right there. */
   addNailAt(x, y) {
     const ref = this.currentNails()
     const med = (arr, d) => (arr.length ? arr.slice().sort((a, b) => a - b)[arr.length >> 1] : d)
     const base = Math.min(this.photo.width, this.photo.height)
+    const near = ref.slice().sort((a, b) => Math.hypot(a.cx - x, a.cy - y) - Math.hypot(b.cx - x, b.cy - y))[0]
     const len = med(ref.map((n) => n.len), base * 0.06)
     const wid = med(ref.map((n) => n.wid), base * 0.05)
     const key = 'manual:' + (this.manual.length + 1) + ':' + Math.round(x) + '_' + Math.round(y)
-    const nail = { key, finger: 'middle', cx: x, cy: y, ux: 0, uy: -1, len, wid, alpha: 1, side: 1 }
+    let nail = { key, finger: 'middle', cx: x, cy: y, ux: near ? near.ux : 0, uy: near ? near.uy : -1, len, wid, alpha: 1, side: 1 }
+    if (this.net) {
+      try {
+        nail = this.finder.at(this.net, this.photo, this.photo.width, this.photo.height, x, y, nail, key) || nail
+      } catch (e) {
+        console.warn('[engine] could not read the tapped nail', e)
+      }
+    }
     this.manual.push(nail)
     this.renderPhoto()
     return nail
@@ -361,11 +362,31 @@ export class TryOnEngine {
     this.renderPhoto()
   }
 
+  /** The nails to draw, with their masks packed into the renderer's atlas (only when something changed). */
+  packed() {
+    const nails = this.currentNails()
+    const withMask = nails.filter((n) => n.mask)
+    const id = withMask.map((n) => n.mask)
+    const same = this.packedMasks && id.length === this.packedMasks.length && id.every((m, i) => m === this.packedMasks[i])
+    if (!same || !this.renderer.atlas) {
+      if (id.length) {
+        const rows = Math.ceil(id.length / SLOTS)
+        const data = new Uint8Array(SLOTS * FINE * rows * FINE)
+        id.forEach((m, i) => this.finder.put(i, m, data, FINE, SLOTS))
+        this.renderer.setAtlas(data, FINE, SLOTS, rows)
+      } else this.renderer.clearMask()
+      this.packedMasks = id
+    }
+    return nails.map((n) => (n.mask ? { ...n, slot: id.indexOf(n.mask) } : { ...n, tile: null }))
+  }
+
+  drawOpts(extra) {
+    return { ...this.opts, ...this.sceneOpts(), ...extra, time: performance.now() }
+  }
+
   renderPhoto() {
     if (this.mode !== 'photo' || !this.photo) return
-    if (this.renderer.upload(this.photo, this.photo.width, this.photo.height) || this.renderer.w) {
-      this.renderer.render(this.currentNails(), this.design, { ...this.opts, ...this.sceneOpts(), time: performance.now() })
-    }
+    if (this.renderer.upload(this.photo, this.photo.width, this.photo.height) || this.renderer.w) this.renderer.render(this.packed(), this.design, this.drawOpts())
   }
 
   /** Gentle re-render loop in photo mode so glitter / cat-eye respond to tilt & drag. */
@@ -378,7 +399,7 @@ export class TryOnEngine {
       if (key !== lastTilt || this.dirty) {
         lastTilt = key
         this.dirty = false
-        this.renderer.render(this.currentNails(), this.design, { ...this.opts, ...this.sceneOpts(), time: performance.now() })
+        this.renderer.render(this.packed(), this.design, this.drawOpts())
       }
       this.raf = requestAnimationFrame(loop)
     }
@@ -390,11 +411,11 @@ export class TryOnEngine {
   capture(design = this.design, quality = 0.9, extra = {}) {
     if (this.mode === 'photo') {
       this.renderer.upload(this.photo, this.photo.width, this.photo.height)
-      const url = this.renderer.capture(this.currentNails(), design, { ...this.opts, ...this.sceneOpts(), ...extra, time: performance.now() }, 'image/jpeg', quality)
+      const url = this.renderer.capture(this.packed(), design, this.drawOpts(extra), 'image/jpeg', quality)
       if (design !== this.design || extra.showOriginal !== undefined) this.renderPhoto() // restore the live view
       return url
     }
-    return this.renderer.capture(this.lastLiveNails || [], design, { ...this.opts, ...this.sceneOpts(), ...extra, time: performance.now() }, 'image/jpeg', quality)
+    return this.renderer.capture(this.lastLiveNails || [], design, this.drawOpts(extra), 'image/jpeg', quality)
   }
 
   /** Small JPEG thumbnail (≤ maxSide px). Care & Us: memory only, never sent to Firestore. */

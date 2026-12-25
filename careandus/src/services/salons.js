@@ -1,5 +1,5 @@
 // Salons, users, publicSalons. "Create your salon" bootstrap + seed (PRD 10.7).
-import { doc, onSnapshot, writeBatch, serverTimestamp, setDoc, arrayUnion } from 'firebase/firestore';
+import { arrayUnion, collection, doc, getDocsFromServer, limit, onSnapshot, query, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
 import { created, updated, fire, committed, readDoc, pendingOf, newId, uid, clean } from './base.js';
 import { SALON_SETTINGS_DEFAULT, SECTIONS_DEFAULT } from '../config/app.js';
@@ -20,6 +20,12 @@ export function watchUser(cb) {
 export async function getPublicSalon(salonId) {
   const s = await readDoc(doc(db, 'publicSalons', salonId));
   return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+
+/** The salon of a project that has exactly one, otherwise null. Rejects without a connection: "none" must be a real answer. */
+export async function onlyPublicSalon() {
+  const s = await getDocsFromServer(query(collection(db, 'publicSalons'), limit(2)));
+  return s.docs.length === 1 ? { id: s.docs[0].id, ...s.docs[0].data() } : null;
 }
 
 /** Names of the salons in the user's list (public profile first, salon doc as fallback). */

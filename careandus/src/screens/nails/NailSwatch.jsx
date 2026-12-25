@@ -1,11 +1,11 @@
 // A tiny nail-shaped swatch that previews colour + finish with pure CSS (from Nail Mirror).
-import { mixHex, shadeHex, isHex } from '../../ai/nails/index.js'
+import { mixHex, secondHex, shadeHex, isHex } from '../../ai/nails/index.js'
 
 function finishBackground(hex, hex2, finish) {
   const c = isHex(hex) ? hex : '#cccccc'
   const light = mixHex(c, '#ffffff', 0.55)
   const dark = shadeHex(c, 0.55)
-  const c2 = isHex(hex2) ? hex2 : mixHex(c, '#ffffff', 0.5)
+  const c2 = isHex(hex2) ? hex2 : secondHex(c, finish)
   switch (finish) {
     case 'matte':
       return `linear-gradient(160deg, ${mixHex(c, '#ffffff', 0.08)}, ${shadeHex(c, 0.85)})`

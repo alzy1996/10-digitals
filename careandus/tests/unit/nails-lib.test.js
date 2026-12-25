@@ -116,17 +116,17 @@ describe('routes contract', () => {
     const r = await import('../../src/screens/nails/routes.jsx');
     expect(r.ENTRY).toBe('/nails');
     expect(r.HOME_ENTRY('s1')).toBe('/t/s1/nails');
-    expect(r.OWNER_TABS.map((x) => x.to)).toEqual(['/nails/owner/polishes', '/nails/owner/looks', '/nails/owner/requests']);
+    expect(r.OWNER_TABS.map((x) => x.to)).toEqual(['/nails/owner/polishes', '/nails/owner/looks']);
     const els = r.routes({ StaffOnly: ({ children }) => children, InSession: ({ children }) => children });
     expect(els.every((e) => e.key && (e.props.path.startsWith('/nails') || e.props.path.startsWith('/t/:salonId/nails')))).toBe(true);
   });
 });
 
 describe('nails AI adapter', () => {
-  it('MobileSAM Perfect Fit is off without a configured model location', async () => {
+  it('the hand model comes from Google, the nail model is our own file on our own address', async () => {
     const ai = await import('../../src/ai/nails/index.js');
-    expect(ai.samEnabled()).toBe(false);
-    await expect(ai.loadSam()).rejects.toThrow('sam-off');
     expect(ai.HAND_MODEL_URL).toMatch(/^https:\/\/storage\.googleapis\.com\/mediapipe-models\/hand_landmarker\//);
+    const { MODEL_URL } = await import('../../src/ai/nails/tracking/nailNet.js');
+    expect(MODEL_URL).toMatch(/^\/.*models\/nailnet-v2\.tflite$/);
   });
 });

@@ -1,5 +1,7 @@
 // Metric scale from the iris (PRD 5.3): adult horizontal iris diameter ≈ 11.7 ± 0.5 mm.
 export const IRIS_MM = 11.7;
+// The model draws its ring a little outside the iris: without this the eyes of 12 test portraits would be 57 mm apart, 62 is right.
+const RING = 1.09;
 // Iris landmarks (Face Landmarker with iris refinement): centers 468 and 473, contours 469–472 and 474–477.
 export const IRIS_A = [469, 470, 471, 472];
 export const IRIS_B = [474, 475, 476, 477];
@@ -36,7 +38,7 @@ export function computeScale(pts, yawDeg = 0) {
   const asym = Math.abs(wa - wb) / Math.max(wa, wb, 1);
   const sizeConf = Math.min(1, Math.max(0, (irisPx - 12) / 20));
   const confidence = Math.round(Math.max(0, sizeConf * (1 - asym * 2) * (Math.abs(yawDeg) < 10 ? 1 : 0.8)) * 100) / 100;
-  return { mmPerPx: mmPerPxFromIris(irisPx), source: 'iris', confidence, irisPx };
+  return { mmPerPx: mmPerPxFromIris(irisPx / RING), source: 'iris', confidence, irisPx };
 }
 
 export function pxToCm(px, mmPerPx) {

@@ -936,6 +936,7 @@ service cloud.firestore {
       // -----------------------------------------------------------------------
       // requests/{id} - FIELDS.request. A customer at home sends a look to the
       // salon (any section) with a name or phone. The look only: never a photo.
+      // A booking from the website has no look yet: an empty params map.
       // Anyone may create one well-formed request; staff read and manage them.
       // -----------------------------------------------------------------------
       function validNewRequest() {
@@ -945,7 +946,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['section', 'params', 'customerName', 'customerPhone', 'note', 'preferredDate',
                                  'status', 'lang', 'createdAt', 'createdBy'])
           && d.get('section', null) in SECTIONS()
-          && d.get('params', null) is map && validSectionParams(d.section, d.params)
+          && d.get('params', null) is map && (d.params.size() == 0 || validSectionParams(d.section, d.params))
           && name is string && name.size() <= 60
           && phone is string && (phone == '' || phone.matches(OMAN_PHONE_RE()))
           && (name.size() > 0 || phone.size() > 0)

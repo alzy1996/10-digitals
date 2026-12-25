@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import en from '../../src/lib/i18n/en.json';
 import ar from '../../src/lib/i18n/ar.json';
+import { linkLang } from '../../src/lib/i18n/useT.js';
 
 function files(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -14,6 +15,13 @@ const SRC = files(new URL('../../src', import.meta.url).pathname);
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 describe('i18n (Arabic default + English)', () => {
+  it('a shared link may name the language, a Firebase sign-in link may not', () => {
+    expect(linkLang('?lang=en')).toBe('en');
+    expect(linkLang('?x=1&lang=ar')).toBe('ar');
+    expect(linkLang('?lang=fr')).toBe(null);
+    expect(linkLang('')).toBe(null);
+    expect(linkLang('?apiKey=demo&mode=signIn&oobCode=abc&lang=en')).toBe(null);
+  });
   it('both dictionaries have the same keys', () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
   });

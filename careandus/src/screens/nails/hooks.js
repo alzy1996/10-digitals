@@ -15,11 +15,13 @@ export function cameraSupported() {
 export function useCamera() {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
+  const turn = useRef(0) // a newer start or stop makes older answers of the browser worthless
   const [state, setState] = useState('idle') // idle | starting | live | denied | unsupported | error
   const [facing, setFacing] = useState('environment')
   const [torch, setTorch] = useState({ supported: false, on: false })
 
   const stop = useCallback(() => {
+    turn.current += 1
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
     if (videoRef.current) videoRef.current.srcObject = null
@@ -33,18 +35,24 @@ export function useCamera() {
         return false
       }
       streamRef.current?.getTracks().forEach((t) => t.stop())
+      const mine = (turn.current += 1)
       setState('starting')
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
         })
+        if (mine !== turn.current) {
+          stream.getTracks().forEach((t) => t.stop())
+          return false
+        }
         streamRef.current = stream
         const v = videoRef.current
         v.srcObject = stream
         v.muted = true
         v.playsInline = true
         await v.play()
+        if (mine !== turn.current) return false
         const track = stream.getVideoTracks()[0]
         const caps = track.getCapabilities ? track.getCapabilities() : {}
         setTorch({ supported: !!caps.torch, on: false })
@@ -52,6 +60,7 @@ export function useCamera() {
         setState('live')
         return true
       } catch (e) {
+        if (mine !== turn.current) return false
         console.warn('[camera]', e)
         setState(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'error')
         return false

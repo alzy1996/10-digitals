@@ -53,7 +53,7 @@ class MinHeap {
  * @param {Uint8Array} labels multiclass labels (w×h), 3 = face-skin
  * @param {number} w
  * @param {number} h
- * @param {{eyeY:number, midX:number, topY?:number}} face
+ * @param {{eyeY:number, midX:number, skullY?:number}} face skullY: top of the head under the hair
  * @returns {{dist: Float32Array, r: Float32Array, maxDist: number, seeds: number}}
  */
 export function rootDistanceField(hair, labels, w, h, face) {
@@ -90,7 +90,7 @@ export function rootDistanceField(hair, labels, w, h, face) {
   // 2) part line: the topmost hair pixels near the midline
   const band = Math.max(2, Math.round(w * 0.02));
   for (let x = Math.max(0, Math.round(face.midX - band)); x <= Math.min(w - 1, Math.round(face.midX + band)); x += 1) {
-    for (let y = 0; y < h; y += 1) {
+    for (let y = Math.max(0, Math.round(face.skullY ?? 0)); y < h; y += 1) {
       const i = y * w + x;
       if (isHair(i)) {
         if (dist[i] !== 0) {

@@ -12,6 +12,7 @@ import { useCatalog } from '../hooks/useCatalog.js';
 import { useStageData } from '../hooks/useStage.js';
 import { useConsultation } from '../hooks/useConsultation.js';
 import { renderThumb } from '../hooks/useThumbs.js';
+import { useWear } from '../hooks/useWear.js';
 import { useSnackbar } from '../components/Snackbar.jsx';
 import { approveCustomer, approveStylist } from '../services/consultations.js';
 import { countAddOns } from '../services/products.js';
@@ -96,7 +97,8 @@ export default function S14Agreement() {
     return lookDrawParams({ look, catalog, profile, renderData: data.renderData, aux: data.aux, swatchesById: app.swatchesById, scannedLevels: app.scannedLevels, ctx: { metallicTest: session.metallicTest, patchRequired: session.patchRequired } });
   }, [data, shade, look, catalog, profile, app.swatchesById, app.scannedLevels, session.metallicTest, session.patchRequired]);
   const plan = params?.plan || null;
-  const photo = useMemo(() => (withPhoto && data ? renderThumb(data, params || { tech: 0 }, 360) : null), [withPhoto, data, params]);
+  const worn = useWear(data, look.wear);
+  const photo = useMemo(() => (withPhoto && data ? renderThumb(data, params || { tech: 0, natural: data.renderData.hairLab }, 360, undefined, worn) : null), [withPhoto, data, params, worn]);
 
   const priceList = (app.products || []).filter((p) => p.active);
   const selected = priceList.filter((p) => items.includes(p.id));
@@ -240,8 +242,11 @@ export default function S14Agreement() {
           <div>
             <div className="eyebrow">{translate('ar', 'agreement.length')} · {translate('en', 'agreement.length')}</div>
             <div className="num mt-1 text-[22px] font-semibold">
-              {currentCm ? `≈ ${formatCm(currentCm, lang)} → ` : ''}
-              {wetCm ? formatCm(wetCm, lang) : '—'}
+              {currentCm ? <span className="whitespace-nowrap">≈ {formatCm(currentCm, lang)}</span> : null}{' '}
+              <span className="whitespace-nowrap">
+                {currentCm ? (lang === 'ar' ? '← ' : '→ ') : ''}
+                {wetCm ? formatCm(wetCm, lang) : '—'}
+              </span>
             </div>
             <div className="num text-[14px] text-[#6B6166]">
               {t('agreement.wetDry', { wet: formatCm(wetCm, lang), dry: formatCm(dryCm, lang), pct: shrinkPct })}

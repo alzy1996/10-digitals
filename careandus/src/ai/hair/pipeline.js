@@ -4,27 +4,52 @@ import { segmentImage, fallbackToCpu } from './models/segmenter.js';
 import { segmentHair } from './models/hairSegmenter.js';
 import { estimateAge } from './models/age.js';
 import { cardGains, grayWorldGains, applyGains } from './capture/whiteCard.js';
-import { personMask, feather, blurredCanvas, compositePrivate } from './capture/privacyBlur.js';
+import { headFrame } from './capture/framing.js';
+import { personMask, feather, blurredBackground, compositePrivate, paintBackground } from './capture/privacyBlur.js';
 import { buildProfile, classSelfTest } from './analysis/profile.js';
 import { lmPx, resampleLabels } from './analysis/imageOps.js';
+import { faceLight, hairTone, partingOf, readScene, sideLight, skinOf } from './render/scene.js';
 import { buildAux } from './render/textures.js';
+import { linearToLab } from './analysis/color.js';
 
 export const WORK_MAX = 1080;
 
 /** Decode a Blob into a canvas at most WORK_MAX on the long side. */
 export async function decodeToCanvas(blob, max = WORK_MAX) {
   const bmp = await createImageBitmap(blob);
-  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * s);
-  const h = Math.round(bmp.height * s);
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bmp, 0, 0, w, h);
+  const c = drawPart(bmp, { x: 0, y: 0, w: bmp.width, h: bmp.height }, Math.min(1, max / Math.max(bmp.width, bmp.height)));
   bmp.close?.();
   return c;
+}
+
+function drawPart(bmp, part, scale) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(part.w * scale);
+  c.height = Math.round(part.h * scale);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, part.x, part.y, part.w, part.h, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** The photo as the analysis works on it, with the face in it. Where the head is small: only head, hair and shoulders. */
+async function frame(blob, whiteCardPoint) {
+  const bmp = await createImageBitmap(blob);
+  const whole = drawPart(bmp, { x: 0, y: 0, w: bmp.width, h: bmp.height }, Math.min(1, WORK_MAX / Math.max(bmp.width, bmp.height)));
+  let out = { canvas: whole, det: await detectImage(whole) };
+  if (out.det) {
+    const pts = lmPx(out.det.landmarks, whole.width, whole.height);
+    const part = headFrame(pts, await segmentHair(whole).catch(() => null), whole.width, whole.height);
+    if (part) {
+      const k = bmp.width / whole.width; // cut from the photo in its full size
+      const near = drawPart(bmp, { x: part.x * k, y: part.y * k, w: part.w * k, h: part.h * k }, Math.min(1.5, WORK_MAX / (Math.max(part.w, part.h) * k)));
+      const det = await detectImage(near);
+      if (det) out = { canvas: near, det };
+    }
+  }
+  bmp.close?.();
+  // the white card may lie outside of that part, so it is measured before
+  return { ...out, card: whiteCardPoint ? cardGains(canvasToImg(whole), whiteCardPoint) : null };
 }
 
 export function canvasToImg(c) {
@@ -59,9 +84,8 @@ export async function analyzePhoto(blob, o = {}) {
     if (key) (o.onStep || (() => {}))(key);
   };
   step('face');
-  const canvas = await decodeToCanvas(blob);
+  const { canvas, det, card } = await frame(blob, o.whiteCardPoint);
   const raw = canvasToImg(canvas);
-  const det = await detectImage(canvas);
   if (!det) throw Object.assign(new Error('no-face'), { code: 'no-face' });
   await yieldUi();
 
@@ -80,7 +104,7 @@ export async function analyzePhoto(blob, o = {}) {
   await yieldUi();
 
   step('color');
-  const calibration = o.whiteCardPoint ? cardGains(raw, o.whiteCardPoint) : grayWorldGains(raw, labelsFull);
+  const calibration = card || grayWorldGains(raw, labelsFull);
   const img = applyGains(raw, calibration.gains);
   await yieldUi();
 
@@ -95,6 +119,13 @@ export async function analyzePhoto(blob, o = {}) {
     history: o.history,
     scannedLevels: o.scannedLevels,
   });
+  renderData.light = readScene(img.data, img.width, img.height, faceLight(img.data, img.width, img.height, renderData.pts));
+  renderData.side = sideLight(img.data, img.width, img.height, renderData.pts);
+  renderData.skinColor = skinOf(img.data, img.width, img.height, renderData.pts);
+  const tone = toneOf(img, renderData.alpha);
+  renderData.hairSpread = tone?.spread;
+  renderData.parting = partingOf(renderData.pts);
+  renderData.hairLab = tone ? linearToLab(tone.color) : renderData.zones?.midLab; // own colour for a hairstyle without a new shade
   await yieldUi();
 
   step('age');
@@ -106,8 +137,7 @@ export async function analyzePhoto(blob, o = {}) {
   let display = img.data;
   if (o.privateMode !== false) {
     const mask = feather(personMask(renderData.labels, renderData.alpha), img.width, img.height, Math.max(2, Math.round(img.width / 300)));
-    const blurred = canvasToImg(blurredCanvas(imgToCanvas(img), img.width, img.height, 26));
-    display = compositePrivate(img.data, blurred.data, mask);
+    display = compositePrivate(img.data, blurredBackground(imgToCanvas(img), mask, img.width, img.height), mask);
   }
   // render textures take a moment; Profile can open first and they are built right after (deferAux)
   const aux = o.deferAux ? null : buildAux(renderData, profile.scale.mmPerPx);
@@ -120,6 +150,20 @@ export async function analyzePhoto(blob, o = {}) {
     display: { width: img.width, height: img.height, data: display },
     diagnostics: { ms, timings, selfTest, calibration: calibration.source, scaleConfidence: profile.scale.confidence },
   };
+}
+
+/** Own colour and light-dark range of the hair, measured on a small copy like in the live mirror. */
+function toneOf(img, alpha) {
+  const w = 96;
+  const h = Math.max(8, Math.round((w * img.height) / img.width));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(imgToCanvas(img), 0, 0, w, h);
+  const at = (u, v) => alpha[Math.floor(((v + 0.5) / h) * img.height) * img.width + Math.floor(((u + 0.5) / w) * img.width)];
+  return hairTone(x.getImageData(0, 0, w, h).data, w, h, at);
 }
 
 function cropFace(canvas, pts) {
@@ -151,9 +195,9 @@ export async function privateDisplay(blob, privateMode = true) {
     const img = canvasToImg(canvas);
     const labels = resampleLabels(seg.labels, seg.width, seg.height, img.width, img.height);
     const mask = feather(personMask(labels, null), img.width, img.height, 3);
-    const blurred = canvasToImg(blurredCanvas(canvas, img.width, img.height, 26));
-    return imgToCanvas({ width: img.width, height: img.height, data: compositePrivate(img.data, blurred.data, mask) });
+    return imgToCanvas({ width: img.width, height: img.height, data: compositePrivate(img.data, blurredBackground(canvas, mask, img.width, img.height), mask) });
   } catch {
-    return blurredCanvas(canvas, canvas.width, canvas.height, 26);
+    paintBackground(canvas.getContext('2d'), canvas, null, canvas.width, canvas.height); // nothing sharp may show
+    return canvas;
   }
 }

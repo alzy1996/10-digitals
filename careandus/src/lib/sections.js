@@ -21,6 +21,8 @@ export function homeSections(publicSalon) {
 
 export const sectionEntry = (id) => ENTRIES[id];
 export const homeEntry = (id, salonId) => HOME_ENTRIES[id]?.(salonId) || null;
+/** Where a visitor of the website lands: hair opens on the live camera, without the photo steps. */
+export const liveEntry = (id, salonId) => (id === 'hair' ? `/t/${salonId}/live` : homeEntry(id, salonId));
 export const sectionMeta = (id) => SECTION_LIST.find((s) => s.id === id);
 
 /** One id for the services of one visit (hair + nails share one Agreement Card). */

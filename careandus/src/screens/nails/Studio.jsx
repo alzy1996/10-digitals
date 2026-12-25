@@ -8,7 +8,7 @@ import Slider from '../../components/Slider.jsx';
 import Chip from '../../components/Chip.jsx';
 import { useSnackbar } from '../../components/Snackbar.jsx';
 import { useT } from '../../lib/i18n/useT.js';
-import { TryOnEngine, webgl2Supported, LIGHT_PRESETS, DEFAULT_DESIGN, withBase, withFinger, withFinish, sampleWhite, samEnabled } from '../../ai/nails/index.js';
+import { TryOnEngine, webgl2Supported, LIGHT_PRESETS, DEFAULT_DESIGN, withBase, withFinger, withFinish, sampleWhite } from '../../ai/nails/index.js';
 import { FINISH_BY_KEY } from '../../data/nails/taxonomy.js';
 import { useCamera, useTilt, detectInAppBrowser, cameraSupported, loadImageFile } from './hooks.js';
 import { ShadeRail, FinishRail, ShapePanel, ArtPanel, FingerPanel, CatalogGrid } from './Panels.jsx';
@@ -60,7 +60,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
   const [ftVersion, setFtVersion] = useState(0);
   const [favorites, setFavorites] = useState([]);
   const [compareSet, setCompareSet] = useState(null);
-  const [opts, setOpts] = useState({ exposure: 1, illum: [1, 1, 1], forceVisible: false, smartFit: true, perfectFit: samEnabled(), tint: LIGHT_PRESETS.salon });
+  const [opts, setOpts] = useState({ exposure: 1, illum: [1, 1, 1], forceVisible: false, tint: LIGHT_PRESETS.salon });
   const [light, setLight] = useState('salon');
   const [substitute, setSubstitute] = useState(null);
   const [white, setWhite] = useState(null);
@@ -308,7 +308,8 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
 
   return (
     <div className="fixed inset-0 z-10 overflow-hidden bg-black text-white" data-testid="nails-studio">
-      <video ref={cam.videoRef} className="hidden" playsInline muted />
+      {/* never display:none: iOS then stops delivering camera frames */}
+      <video ref={cam.videoRef} className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0" playsInline muted aria-hidden="true" />
       <div
         dir="ltr"
         className="absolute inset-x-0 top-0"
@@ -376,7 +377,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
         <div className="pointer-events-none absolute inset-x-0 top-[124px] z-20 flex justify-center px-6">
           <span className={`flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold ${fit.stage === 'done' ? 'bg-ok text-white' : glass}`}>
             {fit.stage === 'done' ? <Icon name="check" size={16} /> : <Spinner size={15} />}
-            {fit.stage === 'done' ? t('nails.fit_done', { n: fit.fitted }) : fit.stage === 'download' ? t('nails.fit_downloading', { p: Math.round(fit.p * 100) }) : t('nails.fit_working')}
+            {fit.stage === 'done' ? t('nails.fit_done', { n: fit.fitted }) : t('nails.fit_working')}
           </span>
         </div>
       ) : null}
@@ -691,28 +692,6 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
                 }
               }}
               label={t('nails.always_show_nails')}
-            />
-            {samEnabled() ? (
-              <Toggle
-                checked={opts.perfectFit}
-                onChange={(v) => {
-                  setOpts((o) => ({ ...o, perfectFit: v }));
-                  engineRef.current?.setOptions({ perfectFit: v });
-                  if (v && view === 'photo') engineRef.current?.perfectFit();
-                }}
-                label={t('nails.perfect_fit_toggle')}
-              />
-            ) : null}
-            <Toggle
-              checked={opts.smartFit}
-              onChange={async (v) => {
-                setOpts((o) => ({ ...o, smartFit: v }));
-                if (view === 'photo') {
-                  engineRef.current.setOptions({ smartFit: v });
-                  await engineRef.current.redetect();
-                }
-              }}
-              label={t('nails.smart_fit')}
             />
             {!tiltCtl.enabled ? (
               <Button variant="secondary" onClick={tiltCtl.enable}>

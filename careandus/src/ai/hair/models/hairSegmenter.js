@@ -32,8 +32,3 @@ export async function segmentHair(image) {
   const s = await getHairSegmenter('IMAGE');
   return pick(s.segment(image));
 }
-
-export async function segmentHairVideo(video, ts) {
-  const s = await getHairSegmenter('VIDEO');
-  return pick(s.segmentForVideo(video, ts));
-}

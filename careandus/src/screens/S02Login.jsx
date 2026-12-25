@@ -19,11 +19,13 @@ export default function S02Login() {
   const [email, setEmail] = useState(storedEmail());
   const [state, setState] = useState('idle'); // idle | sending | sent | completing | error
   const [err, setErr] = useState(null);
+  const [next, setNext] = useState(null); // where to go on to after signing in here
   const linkMode = isEmailLink();
 
+  // only once the app knows who signed in: the start page tells staff from visitors by that
   useEffect(() => {
-    if (app.staffUser && !linkMode) navigate(from, { replace: true });
-  }, [app.staffUser, linkMode, from, navigate]);
+    if (app.staffUser && (next || !linkMode)) navigate(next || from, { replace: true });
+  }, [app.staffUser, linkMode, next, from, navigate]);
 
   const completing = useRef(false);
   useEffect(() => {
@@ -31,12 +33,12 @@ export default function S02Login() {
     completing.current = true; // a sign-in link works once
     setState('completing');
     completeEmailLink(storedEmail())
-      .then(() => navigate(sessionStorageNext() || '/', { replace: true }))
+      .then(() => setNext(sessionStorageNext() || '/'))
       .catch((e) => {
         setErr(e.code || 'error');
         setState('error');
       });
-  }, [linkMode, navigate]);
+  }, [linkMode]);
 
   const send = async () => {
     setErr(null);
@@ -60,7 +62,7 @@ export default function S02Login() {
     setState('completing');
     try {
       await completeEmailLink(email.trim().toLowerCase());
-      navigate(sessionStorageNext() || '/', { replace: true });
+      setNext(sessionStorageNext() || '/');
     } catch (e) {
       setErr(e.code || 'error');
       setState('error');
@@ -72,7 +74,7 @@ export default function S02Login() {
     try {
       if (app.user?.isAnonymous) await signOut();
       await signInGoogle();
-      navigate(from, { replace: true });
+      setNext(from);
     } catch (e) {
       if (e.code !== 'auth/popup-closed-by-user') setErr(e.code || 'error');
     }

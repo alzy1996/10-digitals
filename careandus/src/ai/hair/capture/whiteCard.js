@@ -29,7 +29,7 @@ export function cardGains(img, point) {
   return { gains: lin.map((c) => mean / c), source: 'card', cardRgb: rgb };
 }
 
-/** Gray-world over background pixels (labels === 0), gains capped at ±15%. */
+/** Gray-world over background pixels (labels === 0), gains capped at ±15%, off when the background itself is coloured. */
 export function grayWorldGains(img, labels) {
   const s = [0, 0, 0];
   let n = 0;
@@ -44,8 +44,12 @@ export function grayWorldGains(img, labels) {
   }
   if (n < 500) return { gains: [1, 1, 1], source: 'none' };
   const mean = (s[0] + s[1] + s[2]) / 3;
-  const gains = s.map((c) => Math.min(1 + GRAY_WORLD_CAP, Math.max(1 - GRAY_WORLD_CAP, mean / Math.max(1e-6, c))));
-  return { gains, source: 'gray-world' };
+  const full = s.map((c) => mean / Math.max(1e-6, c));
+  // a strongly coloured background is a painted wall, not a colour cast of the light: then correct less or not at all
+  const off = Math.max(...full.map((g) => Math.abs(Math.log2(g))));
+  const trust = Math.max(0, Math.min(1, (0.5 - off) / 0.25));
+  const gains = full.map((g) => 1 + (Math.min(1 + GRAY_WORLD_CAP, Math.max(1 - GRAY_WORLD_CAP, g)) - 1) * trust);
+  return { gains, source: trust > 0 ? 'gray-world' : 'none' };
 }
 
 /** New ImageData-like object with gains applied in linear light. */

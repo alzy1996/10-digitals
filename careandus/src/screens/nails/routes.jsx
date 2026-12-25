@@ -14,7 +14,6 @@ const NailDone = lazy(() => import('./NailDone.jsx'));
 const NailHome = lazy(() => import('./NailHome.jsx'));
 const NailPolishes = lazy(() => import('./owner/NailPolishes.jsx'));
 const NailLooks = lazy(() => import('./owner/NailLooks.jsx'));
-const NailRequests = lazy(() => import('./owner/NailRequests.jsx'));
 
 export function routes({ StaffOnly, InSession }) {
   return [
@@ -23,7 +22,6 @@ export function routes({ StaffOnly, InSession }) {
     <Route key="nails-done" path="/nails/done" element={<StaffOnly><InSession><NailDone /></InSession></StaffOnly>} />,
     <Route key="nails-polishes" path="/nails/owner/polishes" element={<StaffOnly manager><NailPolishes /></StaffOnly>} />,
     <Route key="nails-looks" path="/nails/owner/looks" element={<StaffOnly manager><NailLooks /></StaffOnly>} />,
-    <Route key="nails-requests" path="/nails/owner/requests" element={<StaffOnly manager><NailRequests /></StaffOnly>} />,
     <Route key="nails-home" path="/t/:salonId/nails" element={<NailHome />} />,
   ];
 }
@@ -33,5 +31,4 @@ export const HOME_ENTRY = (salonId) => `/t/${salonId}/nails`;
 export const OWNER_TABS = [
   { to: '/nails/owner/polishes', labelKey: 'nails.owner_polishes', icon: 'swatch' },
   { to: '/nails/owner/looks', labelKey: 'nails.owner_looks', icon: 'grid' },
-  { to: '/nails/owner/requests', labelKey: 'nails.owner_requests', icon: 'list' },
 ];

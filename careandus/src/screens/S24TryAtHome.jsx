@@ -53,6 +53,16 @@ export default function S24TryAtHome() {
               </div>
             </div>
           </section>
+          {homeSections(salon).includes('hair') ? (
+            <button type="button" onClick={() => navigate(`/t/${salonId}/live`)} className="press card mb-4 flex items-center gap-4 p-4 text-start">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-plum text-onplum"><Icon name="scissors" size={26} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold">{t('live.title')}</span>
+                <span className="mt-0.5 block text-sm text-ink2">{t('live.home_note')}</span>
+              </span>
+              <Icon name="chevron" className="text-ink2 rtl:rotate-180" />
+            </button>
+          ) : null}
           {homeSections(salon).length > 1 ? (
             <div className="grid gap-3">
               {homeSections(salon).map((s) => (

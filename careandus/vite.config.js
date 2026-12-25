@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { CACHE_HOSTS } from './src/ai/shared/cdn.js';
+import { CACHE_HOSTS, startsWith } from './src/ai/shared/cdn.js';
 
 const runtimeCaching = CACHE_HOSTS.map(({ prefix, cache }) => ({
-  urlPattern: ({ url }) => url.href.startsWith(prefix),
+  urlPattern: startsWith(prefix),
   handler: 'CacheFirst',
   options: {
     cacheName: cache,
@@ -14,10 +14,29 @@ const runtimeCaching = CACHE_HOSTS.map(({ prefix, cache }) => ({
   },
 }));
 
+// Our own files that load only when they are needed: the nail model never changes under its name, the pictures may.
+// The hero video is left out (browsers ask for it in pieces).
+runtimeCaching.push(
+  { urlPattern: /\/models\/[^/?]+\.tflite$/, handler: 'CacheFirst', options: { cacheName: 'careandus-models', expiration: { maxEntries: 4 } } },
+  { urlPattern: /\/hair\/[^/?]+\.(?:webp|json)$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'careandus-hair', expiration: { maxEntries: 60 } } },
+  { urlPattern: /\/site\/[^/?]+\.(?:webp|json)$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'careandus-site', expiration: { maxEntries: 60 } } },
+);
+
+/** The font packages also bring the old .woff files. Every browser that can run this app (WebGL2) reads .woff2. */
+const modernFonts = {
+  name: 'modern-fonts',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.includes('@fontsource') || !/\.css($|\?)/.test(id)) return null;
+    return { code: code.replace(/,\s*url\([^)]*\.woff\)\s*format\((['"])woff\1\)/g, ''), map: null };
+  },
+};
+
 // Mode "pages" (npm run build:pages) is the GitHub Pages demo at alzy1996.github.io/10-digitals/careandus/.
 export default defineConfig(({ mode }) => ({
   base: mode === 'pages' ? '/10-digitals/careandus/' : '/',
   plugins: [
+    modernFonts,
     react(),
     VitePWA({
       registerType: 'autoUpdate',

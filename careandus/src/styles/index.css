@@ -110,6 +110,10 @@
     color: var(--text-2);
     font-weight: 500;
   }
+  /* the finished cut comes down over the outline of it */
+  .draw-down {
+    animation: draw-down calc(var(--t-sheet) * 3) cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
@@ -172,6 +176,14 @@
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes draw-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 @keyframes pulse-soft {

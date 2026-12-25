@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { LangProvider, useT } from './lib/i18n/useT.js';
 import { SnackbarProvider } from './components/Snackbar.jsx';
@@ -7,9 +7,11 @@ import { SessionProvider, useSession } from './hooks/useSession.jsx';
 import { APP } from './config/app.js';
 import { routerBase } from './lib/url.js';
 import { demoMode } from './lib/firebase.js';
+import { visiting } from './site/salon.js';
 import * as nails from './screens/nails/routes.jsx';
 import * as beard from './screens/beard/routes.jsx';
 
+const Site = lazy(() => import('./site/Site.jsx'));
 const S01Splash = lazy(() => import('./screens/S01Splash.jsx'));
 const S02Login = lazy(() => import('./screens/S02Login.jsx'));
 const Join = lazy(() => import('./screens/Join.jsx'));
@@ -37,6 +39,8 @@ const S22Settings = lazy(() => import('./screens/S22Settings.jsx'));
 const S23Reports = lazy(() => import('./screens/S23Reports.jsx'));
 const S24TryAtHome = lazy(() => import('./screens/S24TryAtHome.jsx'));
 const S25LookCodeResult = lazy(() => import('./screens/S25LookCodeResult.jsx'));
+const S26LiveHair = lazy(() => import('./screens/S26LiveHair.jsx'));
+const S27Requests = lazy(() => import('./screens/S27Requests.jsx'));
 const VisitCard = lazy(() => import('./screens/VisitCard.jsx'));
 
 function Loading() {
@@ -52,13 +56,31 @@ function Loading() {
 }
 
 /** GitHub Pages demo build: one line on every screen so nobody mistakes it for the live app. */
-function DemoBanner() {
+function DemoBanner({ front = false }) {
   const { t } = useT();
-  if (!demoMode) return null;
+  const loc = useLocation();
+  if (!demoMode || (loc.pathname === '/' && !front)) return null; // the website says it in its own top line
   return (
     <div role="note" className="bg-plum px-4 py-1.5 text-center text-xs font-semibold text-onplum">
       {t('demo.banner')}
     </div>
+  );
+}
+
+/** "/" is the website for visitors. Signed-in staff go straight to their salon. Decided once per visit. */
+function Front() {
+  const app = useApp();
+  const [visitor, setVisitor] = useState(() => (visiting() ? true : null));
+  useEffect(() => {
+    if (visitor === null && !app.loading) setVisitor(!app.staffUser);
+  }, [visitor, app.loading, app.staffUser]);
+  if (visitor === null) return app.salonId || app.staffUser ? <Loading /> : <Site />; // a salon phone waits for the sign-in check
+  if (visitor) return <Site />;
+  return (
+    <>
+      <DemoBanner front />
+      <S01Splash />
+    </>
   );
 }
 
@@ -86,7 +108,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
-        <Route path="/" element={<S01Splash />} />
+        <Route path="/" element={<Front />} />
         <Route path="/login" element={<S02Login />} />
         <Route path="/join" element={<Join />} />
         <Route path="/create-salon" element={<CreateSalon />} />
@@ -108,11 +130,14 @@ function AppRoutes() {
         <Route path="/owner" element={<StaffOnly manager><S17Dashboard /></StaffOnly>} />
         <Route path="/owner/catalog" element={<StaffOnly manager><S18Catalog /></StaffOnly>} />
         <Route path="/owner/swatch-scan" element={<StaffOnly manager><S19SwatchScan /></StaffOnly>} />
+        <Route path="/owner/requests" element={<StaffOnly manager><S27Requests /></StaffOnly>} />
+        <Route path="/nails/owner/requests" element={<Navigate to="/owner/requests" replace />} />
         <Route path="/owner/products" element={<StaffOnly manager><S20Products /></StaffOnly>} />
         <Route path="/owner/staff" element={<StaffOnly manager><S21Staff /></StaffOnly>} />
         <Route path="/owner/settings" element={<StaffOnly manager><S22Settings /></StaffOnly>} />
         <Route path="/owner/reports" element={<StaffOnly manager><S23Reports /></StaffOnly>} />
         <Route path="/t/:salonId" element={<S24TryAtHome />} />
+        <Route path="/t/:salonId/live" element={<S26LiveHair />} />
         <Route path="/t/:salonId/code" element={<S25LookCodeResult />} />
         {nails.routes({ StaffOnly, InSession })}
         {beard.routes({ StaffOnly, InSession })}

@@ -231,11 +231,30 @@ export function textOn(hex) {
 }
 
 /** Mix two hex colors in linear light (t = 0 → a, 1 → b) */
+/** The same colour with more light in it: lighter, at least as strong, never milky. `least` = lowest lightness (CIELAB). */
+export function glowHex(hex, up, least = 0) {
+  const [L, a, b] = hexToLab(hex)
+  const light = Math.min(92, Math.max(L + up, least))
+  for (let k = 1.35; k > 0; k -= 0.05) {
+    const rgb = labToLinear([light, a * k, b * k])
+    if (Math.min(...rgb) > -0.002 && Math.max(...rgb) < 1.002) return rgbToHex(...rgb.map(linearToSrgb))
+  }
+  return hex
+}
+
 export function mixHex(a, b, t) {
   const A = hexToLinear(a)
   const B = hexToLinear(b)
   const m = A.map((v, i) => v + (B[i] - v) * t)
   return rgbToHex(linearToSrgb(m[0]), linearToSrgb(m[1]), linearToSrgb(m[2]))
+}
+
+/** The second colour of a finish that shows two, when the salon has not named one. */
+export function secondHex(hex, finish) {
+  if (finish === 'cateye') return glowHex(hex, 40, 62)
+  if (finish === 'velvet') return glowHex(hex, 22, 36)
+  if (finish === 'duochrome') return mixHex(hex, '#7FD3FF', 0.6)
+  return hex
 }
 
 /** Scale a color's light intensity in linear space (factor < 1 darker, > 1 lighter) — swatch shading. */

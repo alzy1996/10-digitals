@@ -23,6 +23,7 @@ import {
   getDoc,
   getDocs,
   increment,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -510,6 +511,7 @@ describe('publicSalons/{salonId}', () => {
   it('allows anyone (no auth) to read', async () => {
     await assertSucceeds(getDoc(doc(nobody(), `publicSalons/${S1}`)));
     await assertSucceeds(getDoc(doc(anon(), `publicSalons/${S1}`)));
+    await assertSucceeds(getDocs(query(collection(nobody(), 'publicSalons'), limit(2)))); // the website looks for the only salon
   });
 
   it('allows the owner to update', async () => {
@@ -1481,6 +1483,8 @@ describe('Care & Us sections', () => {
     const ref = (db, id) => doc(db, `salons/${S1}/requests/${id}`);
     await assertSucceeds(setDoc(ref(nobody(), 'r-1'), requestData()));
     await assertSucceeds(setDoc(ref(anon(), 'r-2'), requestData({ createdBy: ANON, section: 'beard', params: beardParams() })));
+    for (const section of ['hair', 'nails', 'beard']) await assertSucceeds(setDoc(ref(nobody(), `r-book-${section}`), requestData({ section, params: {}, preferredDate: '2027-01-05 17:30' })));
+    await assertFails(setDoc(ref(nobody(), 'r-book-bad'), requestData({ section: 'nails', params: { shape: 'almond' } })));
     await assertFails(setDoc(ref(nobody(), 'r-3'), requestData({ thumb: 'data:image/jpeg;base64,AAAA' })));
     await assertFails(setDoc(ref(nobody(), 'r-4'), requestData({ customerName: '', customerPhone: '' })));
     await assertFails(setDoc(ref(nobody(), 'r-5'), requestData({ status: 'booked' })));

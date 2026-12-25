@@ -5,8 +5,35 @@ import { hexToLab } from '../analysis/color.js';
 export const TECH_IDS = {
   none: 0, global: 1, root: 2, drench: 3, highlights: 4, partial: 5, babylights: 6, lowlights: 7,
   balayage: 8, foilyage: 9, ombre: 10, sombre: 11, reverse: 12, melt: 13, shadow: 14,
-  money: 15, peekaboo: 16, split: 17, chunky: 18, chroma: 19, gloss: 20,
+  money: 15, peekaboo: 16, split: 17, chunky: 18, chroma: 19, gloss: 20, tips: 21,
 };
+
+/** Techniques that need hair with some length: painted along it, or on locks that fall. */
+export const NEEDS_LENGTH = new Set(['balayage', 'foilyage', 'ombre', 'sombre', 'reverse', 'melt', 'shadow', 'chroma', 'money', 'peekaboo']);
+
+/** How many of the hairs on top get light when a technique lands on cropped hair. */
+const TIPS = Object.fromEntries([
+  ...[...NEEDS_LENGTH].map((m) => [m, 0.85]),
+  ['money', 0.5], ['peekaboo', 0.5], ['highlights', 0.5], ['partial', 0.45], ['babylights', 0.6], ['chunky', 0.5],
+].map(([m, share]) => [TECH_IDS[m], share]));
+
+/** Two-tone techniques: without a second shade the other part stays her own hair. */
+const KEEPS_OWN = new Set(['melt', 'shadow', 'split']);
+
+/** Techniques that wrap single strands. */
+const FOILS = new Set(['highlights', 'partial', 'babylights', 'lowlights', 'chunky'].map((m) => TECH_IDS[m]));
+
+/**
+ * The same technique on this kind of hair.
+ * Hair of two or three centimetres has no length to paint along and no strands to wrap: all of that shows as light tips.
+ * Curls turn in and out of every foil, so its border is never a line.
+ * @param {object} p draw parameters with `cropped` and `curl` (0 straight .. 1 curls)
+ */
+export function forThisHair(p) {
+  if (p.cropped && p.tech === TECH_IDS.root) return { ...p, tech: TECH_IDS.global }; // all of it is root
+  if (p.cropped) return TIPS[p.tech] ? { ...p, tech: TECH_IDS.tips, density: TIPS[p.tech] } : p;
+  return p.curl && FOILS.has(p.tech) ? { ...p, softness: (p.softness ?? 0.3) + 1.4 * p.curl } : p;
+}
 
 const LEVEL_LAB = Object.fromEntries(levels.map((l) => [l.level, hexToLab(l.swatch)]));
 
@@ -39,12 +66,9 @@ export function techniqueUniforms({ technique, params, shadeLab, shadeLevel, sha
     const maxLevel = (naturalLevel || shadeLevel) + 2;
     if (shadeLevel > maxLevel) target = shiftLevels(shadeLab, shadeLevel, maxLevel - shadeLevel, scanned);
   }
-  if (mask === 'shadow' && !shade2Lab) target2 = naturalLab;
   if (mask === 'melt') {
-    target2 = shade2Lab || naturalLab;
     target3 = [(target[0] + target2[0]) / 2, (target[1] + target2[1]) / 2, (target[2] + target2[2]) / 2];
   }
-  if (mask === 'split' && !shade2Lab) target2 = shiftLevels(shadeLab, shadeLevel, -2, scanned);
   if (mask === 'chroma' && !shade2Lab) target2 = shiftLevels(shadeLab, shadeLevel, 1, scanned);
   return {
     tech: TECH_IDS[mask] ?? 1,
@@ -55,5 +79,6 @@ export function techniqueUniforms({ technique, params, shadeLab, shadeLevel, sha
     target2: target2 || target,
     target3: target3 || target,
     foilEnds,
+    keepOwn: !shade2Lab && KEEPS_OWN.has(mask),
   };
 }

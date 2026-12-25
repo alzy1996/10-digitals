@@ -1,6 +1,7 @@
 // Offscreen thumbnail renderer for Look cards and Compare (memory only, wiped with the session).
 import { createRenderer } from '../ai/hair/index.js';
 import { lookCrop } from './useStage.js';
+import { wearOn } from './useWear.js';
 
 let shared = null;
 
@@ -21,9 +22,10 @@ export function disposeThumbs() {
   shared = null;
 }
 
-/** Render one look and return a JPEG data URL of the 4:5 crop (width px). */
-export function renderThumb(data, params, width = 480, overlay) {
+/** Render one look and return a JPEG data URL of the 4:5 crop (width px). `worn` = hairstyle on the photo (useWear). */
+export function renderThumb(data, params, width = 480, overlay, worn = null) {
   const { renderer, canvas } = getRenderer(data);
+  wearOn(renderer, worn);
   renderer.draw(params);
   const crop = lookCrop(data.renderData);
   const out = document.createElement('canvas');
@@ -39,6 +41,7 @@ export function renderThumb(data, params, width = 480, overlay) {
 /** Full-size render to a 2D canvas (Agreement, AI guide). */
 export function renderFull(data, params) {
   const { renderer, canvas } = getRenderer(data);
+  wearOn(renderer, null);
   renderer.draw(params);
   const out = document.createElement('canvas');
   out.width = canvas.width;

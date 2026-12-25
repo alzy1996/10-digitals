@@ -18,7 +18,8 @@ import { useCatalog } from '../hooks/useCatalog.js';
 import { useStageData } from '../hooks/useStage.js';
 import { useConsultation } from '../hooks/useConsultation.js';
 import { renderThumb } from '../hooks/useThumbs.js';
-import { lookDrawParams, lowMaintenanceScore, shaylaPath, shadeLab, labToHex, levelLabOf, effectiveRootL } from '../ai/hair/index.js';
+import { hairstyleOf, useWear } from '../hooks/useWear.js';
+import { NEEDS_LENGTH, lookDrawParams, lowMaintenanceScore, shaylaPath, shadeLab, labToHex, levelLabOf, effectiveRootL } from '../ai/hair/index.js';
 import finishes from '../data/finishes.json';
 
 const FAMILIES = ['natural', 'brunette', 'cool', 'neutral', 'warm', 'red', 'metallic', 'pastel', 'vivid'];
@@ -31,6 +32,7 @@ export default function S09ColorLab() {
   const catalog = useCatalog();
   const data = useStageData();
   const consultation = useConsultation();
+  const worn = useWear(data, session.look.wear);
   const stageRef = useRef(null);
   const look = session.look;
   const shade = catalog.shades.find((s) => s.id === look.shadeId);
@@ -169,6 +171,7 @@ export default function S09ColorLab() {
             ))}
           </div>
           <p className="mb-4 text-sm text-ink2">{name(technique?.where)}</p>
+          {params.cropped && !look.wear && NEEDS_LENGTH.has(technique?.mask) ? <p className="mb-4 text-sm text-warn">{t('color.tooShort')}</p> : null}
           <Slider label={t('color.start')} value={tp.start ?? 0} min={0} max={0.8} step={0.01} onChange={(v) => setTp('start', v)} format={(v) => `${Math.round(v * 100)}%`} />
           <Slider label={t('color.density')} value={tp.density ?? 1} min={0.1} max={1} step={0.01} onChange={(v) => setTp('density', v)} format={(v) => `${Math.round(v * 100)}%`} />
           <Slider label={t('color.softness')} value={tp.softness ?? 0.3} min={0} max={1} step={0.01} onChange={(v) => setTp('softness', v)} format={(v) => `${Math.round(v * 100)}%`} />
@@ -177,7 +180,7 @@ export default function S09ColorLab() {
             <div className="mb-4">
               <div className="label mb-2">{t('color.secondShade')}</div>
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                <Chip selected={!look.shade2Id} onClick={() => session.setLook({ shade2Id: null })}>{t('color.natural')}</Chip>
+                <Chip selected={!look.shade2Id} onClick={() => session.setLook({ shade2Id: null })}>{t(technique.mask === 'chroma' ? 'color.oneLighter' : 'color.natural')}</Chip>
                 {catalog.shades.map((s) => (
                   <button key={s.id} type="button" onClick={() => session.setLook({ shade2Id: s.id })} className={`press shrink-0 rounded-control border p-1 ${look.shade2Id === s.id ? 'border-plum' : 'border-line'}`} aria-label={name(s.name)}>
                     <SwatchChip color={labToHex(shadeLab(s, app.swatchesById))} size={40} label={name(s.name)} selected={look.shade2Id === s.id} />
@@ -273,7 +276,7 @@ export default function S09ColorLab() {
       <div className="mt-6 grid grid-cols-2 gap-2">
         <Button variant="secondary" icon="scissors" onClick={() => navigate('/cut')}>{t('color.toCut')}</Button>
         <Button variant="secondary" icon="compare" onClick={() => {
-          const entry = { key: `${look.cutId}~${look.shadeId}|${look.technique}`, cutId: look.cutId, fringeId: look.fringeId, shadeId: look.shadeId, technique: look.technique, techniqueParams: tp, finish: look.finish, title: [catalog.cuts.find((c) => c.id === look.cutId), shade].filter(Boolean).map((x) => name(x.name)).join(' · ') };
+          const entry = { key: `${look.wear || look.cutId}~${look.shadeId}|${look.technique}`, cutId: look.cutId, fringeId: look.fringeId, shadeId: look.shadeId, technique: look.technique, techniqueParams: tp, finish: look.finish, wear: look.wear || null, title: [catalog.cuts.find((c) => c.id === look.cutId), shade].filter(Boolean).map((x) => name(x.name)).join(' · ') };
           session.patch({ compare: [...session.compare.filter((c) => c.key !== entry.key), entry].slice(-4) });
         }}>{t('looks.addCompare')}</Button>
         <Button variant="secondary" icon="camera" onClick={() => setLive(true)}>{t('color.live')}</Button>
@@ -298,7 +301,7 @@ export default function S09ColorLab() {
       <TopBar title={t('color.title')} step={t('flow.step', { n: 6, total: 7 })} />
       <div className="tablet:flex tablet:items-start tablet:gap-6">
         <div className="tablet:sticky tablet:top-20 tablet:w-[70%]">
-          <HairStage ref={stageRef} data={data} params={params} className="max-h-[62dvh] tablet:max-h-[82dvh]" label={t('color.canvas')}>
+          <HairStage ref={stageRef} data={data} params={params} worn={worn} className="max-h-[62dvh] tablet:max-h-[82dvh]" label={t('color.canvas')}>
             {hijab ? (
               <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
                 <g fill="none" stroke="var(--clay)" strokeWidth={Math.max(1.5, W / 400)} strokeLinecap="round" opacity="0.9">
@@ -325,7 +328,20 @@ export default function S09ColorLab() {
         </div>
         <div className="mt-4 tablet:mt-0 tablet:w-[30%]">{controls}</div>
       </div>
-      {live ? <LiveMirror params={params} onClose={() => setLive(false)} /> : null}
+      {live ? (
+        <LiveMirror
+          catalog={catalog}
+          look={{ ...look, techniqueParams: tp }}
+          swatchesById={app.swatchesById}
+          onClose={() => setLive(false)}
+          onUse={(x) => {
+            const cutId = hairstyleOf(x.wear)?.cuts.find((id) => catalog.cuts.some((c) => c.id === id));
+            session.setLook({ shadeId: x.shadeId, technique: x.technique, techniqueParams: x.technique === look.technique ? look.techniqueParams : null, wear: x.wear, ...(cutId && x.wear !== look.wear ? { cutId } : {}) });
+            consultation.ensure();
+            setLive(false);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

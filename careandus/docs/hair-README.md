@@ -206,7 +206,7 @@ khusla/
    │  │                      hairLevel, grey, texture, length, profile
    │  ├─ recommend/          cutScore, colorScore, looks, reasons
    │  ├─ color/              lift, regrowth, henna, bradford, swatchScan
-   │  ├─ render/             recolor.frag, renderer, textures, techniques, look, lightSwitch,
+   │  ├─ render/             glsl, paint, scene, wear, renderer, textures, techniques, look, lightSwitch,
    │  │                      finishes, lengthTape, silhouette, fringe, quickShorten, hijabZone,
    │  │                      provider, cloudflareFlux
    │  └─ pipeline.js

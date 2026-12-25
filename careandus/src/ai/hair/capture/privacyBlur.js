@@ -42,27 +42,57 @@ export function feather(mask, w, h, radius = 3) {
   return src;
 }
 
-/** Heavily blurred copy of a canvas source (browser). */
-export function blurredCanvas(source, w, h, strength = 24) {
-  const small = document.createElement('canvas');
-  small.width = Math.max(4, Math.round(w / strength));
-  small.height = Math.max(4, Math.round(h / strength));
-  const sctx = small.getContext('2d');
-  sctx.imageSmoothingQuality = 'high';
-  sctx.drawImage(source, 0, 0, small.width, small.height);
-  const mid = document.createElement('canvas');
-  mid.width = Math.max(8, Math.round(w / 6));
-  mid.height = Math.max(8, Math.round(h / 6));
-  const mctx = mid.getContext('2d');
-  mctx.imageSmoothingQuality = 'high';
-  mctx.drawImage(small, 0, 0, mid.width, mid.height);
-  const big = document.createElement('canvas');
-  big.width = w;
-  big.height = h;
-  const bctx = big.getContext('2d');
-  bctx.imageSmoothingQuality = 'high';
-  bctx.drawImage(mid, 0, 0, w, h);
-  return big;
+const sheet = () => {
+  const c = document.createElement('canvas');
+  return { c, x: c.getContext('2d') };
+};
+/** Four canvases to work with; the live preview keeps its own for all frames. */
+export const blurSheets = () => [sheet(), sheet(), sheet(), sheet()];
+
+/** Draws `source` into a canvas of w x h px. */
+function into({ c, x }, source, w, h) {
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(source, 0, 0, c.width, c.height);
+  return c;
+}
+
+/**
+ * Fills `ctx` with a heavily blurred background. The person is left out of the blur, otherwise the hair and the clothes
+ * would glow into the wall around them.
+ * @param {CanvasImageSource} source photo or video
+ * @param {CanvasImageSource|null} person opaque where the person is, any size
+ */
+export function paintBackground(ctx, source, person, w, h, strength = 26, [wall, small, ...rest] = blurSheets()) {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const k = 6; // px of the picture per pixel of the first copy
+  into(wall, source, w / k, h / k);
+  const enlarge = (c) => ctx.drawImage(into(rest[1], c, w / k, h / k), 0, 0, w, h); // in two steps, one shows squares
+  enlarge(into(small, wall.c, w / strength, h / strength));
+  if (!person) return;
+  wall.x.globalCompositeOperation = 'destination-out';
+  for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) wall.x.drawImage(person, dx, dy, wall.c.width, wall.c.height);
+  wall.x.globalCompositeOperation = 'source-over';
+  into(small, wall.c, w / strength, h / strength);
+  // from coarse to fine: where a fine square holds nothing but person, the coarser one below it shows
+  for (const n of [16, 8, 4, 2, 1]) enlarge(into(rest[0], small.c, small.c.width / n, small.c.height / n));
+}
+
+/** The blurred background of a photo as pixels. */
+export function blurredBackground(source, mask, w, h, strength = 26) {
+  const person = sheet();
+  person.c.width = w;
+  person.c.height = h;
+  const px = person.x.createImageData(w, h);
+  for (let i = 0; i < mask.length; i += 1) px.data[i * 4 + 3] = mask[i] * 255;
+  person.x.putImageData(px, 0, 0);
+  const out = sheet();
+  out.c.width = w;
+  out.c.height = h;
+  paintBackground(out.x, source, person.c, w, h, strength);
+  return out.x.getImageData(0, 0, w, h).data;
 }
 
 /** Composite sharp person over a blurred background. Returns new RGBA data. */

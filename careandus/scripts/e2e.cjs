@@ -5,10 +5,11 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const AR = require('../src/lib/i18n/ar.json');
 
 const BASE = process.env.E2E_BASE || 'http://127.0.0.1:5173';
 const AUTH = process.env.E2E_AUTH || 'http://127.0.0.1:9099';
-const PROJECT = 'demo-khusla';
+const PROJECT = 'demo-careandus';
 const PHOTO = process.env.E2E_PHOTO;
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), 'e2e-shots');
 const STEPS = (process.env.E2E_STEPS || 'all').split(',');
@@ -53,15 +54,16 @@ async function oobLink(email) {
     if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`);
   });
 
-  // 1. splash
+  // 1. website
   await page.goto(BASE);
-  await page.getByRole('button', { name: /دخول فريق الصالون/ }).waitFor();
-  check('splash renders in Arabic RTL', (await page.evaluate(() => document.documentElement.dir)) === 'rtl');
-  await shot(page, '01-splash');
+  await page.locator('h1').first().waitFor();
+  check('website renders in Arabic RTL', (await page.evaluate(() => document.documentElement.dir)) === 'rtl');
+  await page.waitForTimeout(2500);
+  await shot(page, '01-website');
 
   // 2. email-link sign-in through the Auth emulator
   const email = `owner${Date.now()}@salon.om`;
-  await page.getByRole('button', { name: /دخول فريق الصالون/ }).click();
+  await page.goto(`${BASE}/login`);
   await page.locator('#email').fill(email);
   await page.getByRole('button', { name: /أرسلي رابط الدخول/ }).click();
   await page.getByText('تم إرسال الرابط').waitFor();
@@ -318,7 +320,7 @@ async function oobLink(email) {
     await home.goto(`${BASE}/t/${salonId}`);
     await home.getByText('صورتك تبقى على هاتفك.').waitFor({ timeout: 20000 });
     await home.screenshot({ path: path.join(OUT, '23-try-at-home.png') });
-    await home.getByRole('button', { name: /^ابدئي$/ }).click();
+    await home.getByRole('button', { name: AR['home.try.hair'], exact: true }).click();
     await home.waitForURL('**/capture');
     await home.getByRole('button', { name: /فتح الكاميرا/ }).waitFor({ timeout: 90000 });
     await home.locator('input[type=file]').first().setInputFiles(PHOTO);
@@ -344,6 +346,29 @@ async function oobLink(email) {
     await page.waitForURL('**/capture', { timeout: 20000 });
     await page.getByText('تم تحميل كود الإطلالة').waitFor();
     check('stylist loads the Look Code', true);
+  }
+
+  // 6a. a booking on the website arrives on the salon's Requests page and opens WhatsApp
+  {
+    const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar-OM' });
+    await ctx3.addInitScript((id) => localStorage.setItem('khusla.salonId', id), salonId); // stands for VITE_SITE_SALON
+    const site = await ctx3.newPage();
+    site.on('pageerror', (e) => errors.push(`site pageerror: ${e.message}`));
+    await site.goto(BASE);
+    await site.locator('#bk-name').fill('سارة');
+    await site.locator('#bk-phone').fill('92345678');
+    await site.locator('#bk-day').fill(new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
+    await site.locator('#bk-time').selectOption('17:30');
+    const chat = ctx3.waitForEvent('request', { predicate: (r) => r.url().startsWith('https://wa.me/'), timeout: 20000 });
+    await site.locator('.cu-book').click();
+    const url = decodeURIComponent((await chat).url());
+    check('website booking opens WhatsApp for this salon', url.startsWith('https://wa.me/96891234567?text=') && url.includes('17:30'), url.slice(0, 40));
+    await page.goto(`${BASE}/owner/requests`);
+    const row = page.getByTestId('requests').locator('li', { hasText: 'سارة' });
+    await row.waitFor({ timeout: 20000 });
+    check('website booking arrives on the Requests page', (await row.innerText()).includes('17:30'));
+    await shot(page, '24a-requests');
+    await ctx3.close();
   }
 
   // 6b. dark theme (per-device preference)

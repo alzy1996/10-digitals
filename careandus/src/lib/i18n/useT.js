@@ -5,9 +5,20 @@ import en from './en.json';
 const DICTS = { ar, en };
 const KEY = 'khusla.lang';
 
+/**
+ * The language a shared link asks for: ?lang=en or ?lang=ar, otherwise null.
+ * The sign-in links Firebase sends carry a `lang` of their own (the language of the e-mail): that one does not count.
+ */
+export function linkLang(search) {
+  const q = new URLSearchParams(search);
+  const v = q.has('oobCode') ? null : q.get('lang');
+  return v === 'en' || v === 'ar' ? v : null;
+}
+
+/** Arabic unless the visitor chose otherwise. */
 function readLang() {
   try {
-    const v = localStorage.getItem(KEY);
+    const v = linkLang(window.location.search) || localStorage.getItem(KEY);
     return v === 'en' || v === 'ar' ? v : 'ar';
   } catch {
     return 'ar';

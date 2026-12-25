@@ -11,6 +11,7 @@ import { useSession } from '../hooks/useSession.jsx';
 import { useCatalog } from '../hooks/useCatalog.js';
 import { useStageData } from '../hooks/useStage.js';
 import { renderThumb } from '../hooks/useThumbs.js';
+import { dress } from '../hooks/useWear.js';
 import { lookDrawParams, silhouettePath } from '../ai/hair/index.js';
 
 export default function S11Compare() {
@@ -27,25 +28,31 @@ export default function S11Compare() {
   const list = session.compare;
 
   useEffect(() => {
-    if (!data) return;
-    const out = {};
-    for (const c of list) {
-      const params = c.shadeId
-        ? lookDrawParams({ look: { ...c, lightPreset: light }, catalog, profile: session.profile, renderData: data.renderData, aux: data.aux, swatchesById: app.swatchesById, scannedLevels: app.scannedLevels, ctx: { metallicTest: session.metallicTest } })
-        : { tech: 0, light: lookDrawParams({ look: { lightPreset: light }, catalog, profile: session.profile, renderData: data.renderData, aux: data.aux }).light };
-      const cut = catalog.cuts.find((x) => x.id === c.cutId);
-      out[c.key] = renderThumb(data, params, 720, cut ? (ctx, crop, k) => {
-        ctx.save();
-        ctx.translate(-crop.x * k, -crop.y * k);
-        ctx.scale(k, k);
-        ctx.setLineDash([12 / k, 8 / k]);
-        ctx.lineWidth = 2 / k;
-        ctx.strokeStyle = 'rgba(251,248,244,.9)';
-        ctx.stroke(new Path2D(silhouettePath(cut, data.renderData).outline));
-        ctx.restore();
-      } : undefined);
-    }
-    setImgs(out);
+    if (!data) return undefined;
+    let alive = true;
+    (async () => {
+      const out = {};
+      for (const c of list) {
+        const params = lookDrawParams({ look: { ...c, lightPreset: light }, catalog, profile: session.profile, renderData: data.renderData, aux: data.aux, swatchesById: app.swatchesById, scannedLevels: app.scannedLevels, ctx: { metallicTest: session.metallicTest } });
+        const cut = c.wear ? null : catalog.cuts.find((x) => x.id === c.cutId);
+        const worn = c.wear ? await dress(data, c.wear).catch(() => null) : null;
+        if (!alive) return;
+        out[c.key] = renderThumb(data, params, 720, cut ? (ctx, crop, k) => {
+          ctx.save();
+          ctx.translate(-crop.x * k, -crop.y * k);
+          ctx.scale(k, k);
+          ctx.setLineDash([12 / k, 8 / k]);
+          ctx.lineWidth = 2 / k;
+          ctx.strokeStyle = 'rgba(251,248,244,.9)';
+          ctx.stroke(new Path2D(silhouettePath(cut, data.renderData).outline));
+          ctx.restore();
+        } : undefined, worn);
+      }
+      setImgs(out);
+    })();
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.version, list, light]);
 
@@ -79,7 +86,7 @@ export default function S11Compare() {
               </button>
             </figcaption>
             <div className="px-3 pb-3">
-              <Button variant="secondary" onClick={() => { session.setLook({ cutId: c.cutId, fringeId: c.fringeId, shadeId: c.shadeId, technique: c.technique || 'global', techniqueParams: c.techniqueParams || null, finish: c.finish || session.look.finish, lightPreset: light }); navigate('/color'); }}>
+              <Button variant="secondary" onClick={() => { session.setLook({ wear: c.wear || null, cutId: c.cutId, fringeId: c.fringeId, shadeId: c.shadeId, technique: c.technique || 'global', techniqueParams: c.techniqueParams || null, finish: c.finish || session.look.finish, lightPreset: light }); navigate('/color'); }}>
                 {t('compare.choose')}
               </Button>
             </div>

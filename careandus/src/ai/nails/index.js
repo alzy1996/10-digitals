@@ -5,11 +5,10 @@
 export { TryOnEngine, downscaleDataUrl } from './TryOnEngine.js';
 export { NailRenderer, LIGHT_PRESETS, webgl2Supported, resolveLook } from './render/NailRenderer.js';
 
-// Hand tracking and nail geometry
+// Hand tracking, nail network (our own model) and nail geometry
 export { loadHandTracker, trackerInfo, detectVideo, detectImage, HAND_MODEL_URL } from './handTracker.js';
-export { estimateNails, refineNail, NailTracker, handKeys, fingerSpacing, FINGER_CHAINS, FINGER_KEYS } from './nailGeometry.js';
-export { segmenterEnabled, loadNailSegmenter, segmentNails, refineWithMask } from './segmentation/nailSegmenter.js';
-export { loadSam, samBackend, samPerfectFit, samEnabled } from './segmentation/samFit.js';
+export { loadNailNet } from './tracking/nailNet.js';
+export { handKeys, fingerSpacing, FINGER_CHAINS, FINGER_KEYS } from './nailGeometry.js';
 
 // Skin tone and recommendations (undertone is shared with Hair via the client profile)
 export { analyzeSkin, monkToDepth, monkLab, findAutoWhite, sampleWhite } from './skinAnalysis.js';
@@ -19,4 +18,4 @@ export { recommendShades, recommendFinishes, analyzeHandShape } from './recommen
 export { DEFAULT_DESIGN, polishToPaint, withBase, withFinger, withFinish, paintsOf, designSummary, serializeDesign } from './design.js';
 
 // Colour helpers the nail screens need (swatches, sold-out substitutes, polish families)
-export { hexToLab, deltaE2000, mixHex, shadeHex, isHex, normalizeHex } from './lib/color.js';
+export { hexToLab, deltaE2000, mixHex, secondHex, shadeHex, isHex, normalizeHex } from './lib/color.js';

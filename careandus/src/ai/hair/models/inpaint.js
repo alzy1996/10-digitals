@@ -8,18 +8,25 @@ import { FEATURES } from '../../../config/app.js';
 let sessionPromise = null;
 let ortRef = null;
 
+/** @param {boolean} aside in a worker of its own, so that the screen goes on moving while it draws */
+async function start(aside) {
+  const ort = await import(/* @vite-ignore */ aside ? ORT_MODULE : `${ORT_MODULE}?here`); // a module remembers a failed start
+  ort.env.wasm.wasmPaths = ORT_CDN;
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = aside;
+  const session = await ort.InferenceSession.create(MIGAN_URL, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+  ortRef = ort;
+  return session;
+}
+
 async function getSession() {
   if (!sessionPromise) {
-    sessionPromise = (async () => {
-      const ort = await import(/* @vite-ignore */ ORT_MODULE);
-      ort.env.wasm.wasmPaths = ORT_CDN;
-      ort.env.wasm.numThreads = 1;
-      ortRef = ort;
-      return ort.InferenceSession.create(MIGAN_URL, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
-    })().catch((e) => {
-      sessionPromise = null;
-      throw e;
-    });
+    sessionPromise = start(true)
+      .catch(() => start(false))
+      .catch((e) => {
+        sessionPromise = null;
+        throw e;
+      });
   }
   return sessionPromise;
 }
@@ -132,6 +139,18 @@ export function pushPullFill(img, hole) {
     w = nw;
     h = nh;
     levels.push({ c, wt, w, h });
+  }
+  // the coarsest level: a part of the picture without any known pixel takes the average, not black
+  const last = levels[levels.length - 1];
+  const mean = [0, 0, 0];
+  let known = 0;
+  for (let i = 0; i < last.wt.length; i += 1) {
+    known += last.wt[i];
+    for (let ch = 0; ch < 3; ch += 1) mean[ch] += last.c[i * 3 + ch] * last.wt[i];
+  }
+  for (let i = 0; i < last.wt.length; i += 1) {
+    if (last.wt[i] > 0) continue;
+    for (let ch = 0; ch < 3; ch += 1) last.c[i * 3 + ch] = known ? mean[ch] / known : 128;
   }
   for (let l = levels.length - 2; l >= 0; l -= 1) {
     const fine = levels[l];

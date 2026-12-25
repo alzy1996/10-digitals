@@ -10,6 +10,7 @@ const NAV = [
   { to: '/owner', key: 'nav.dashboard', icon: 'chart', end: true },
   { to: '/owner/catalog', key: 'nav.catalog', icon: 'grid', section: 'hair' },
   { to: '/owner/swatch-scan', key: 'nav.swatch', icon: 'swatch', section: 'hair' },
+  { to: '/owner/requests', key: 'nav.requests', icon: 'list' },
   { to: '/owner/products', key: 'nav.products', icon: 'tag' },
   { to: '/owner/staff', key: 'nav.staff', icon: 'users', owner: true },
   ...nails.OWNER_TABS.map((n) => ({ to: n.to, key: n.labelKey, icon: n.icon, section: 'nails' })),

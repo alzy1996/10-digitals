@@ -1,4 +1,5 @@
 // Live guided capture loop: pose gate + quality + Private Mode blur on screen, auto-shutter.
+import { blurSheets, paintBackground } from './privacyBlur.js';
 import { detectVideo } from '../models/landmarker.js';
 import { segmentVideo } from '../models/segmenter.js';
 import { createHoldTimer, poseHint } from './poseGate.js';
@@ -49,20 +50,9 @@ export function createCaptureLoop({ video, view, getShot, getPrivate, onState, o
   const maskCanvas = document.createElement('canvas');
   const mctx = maskCanvas.getContext('2d');
   // reusable canvases for the on-screen privacy blur (no per-frame allocation)
-  const small = document.createElement('canvas');
-  const smctx = small.getContext('2d');
+  const sheets = blurSheets();
   const person = document.createElement('canvas');
   const pctx = person.getContext('2d');
-
-  function drawBlurred(vw, vh) {
-    small.width = Math.max(4, Math.round(vw / 28));
-    small.height = Math.max(4, Math.round(vh / 28));
-    smctx.imageSmoothingQuality = 'high';
-    smctx.drawImage(video, 0, 0, small.width, small.height);
-    vctx.imageSmoothingEnabled = true;
-    vctx.imageSmoothingQuality = 'high';
-    vctx.drawImage(small, 0, 0, vw, vh);
-  }
 
   async function tick() {
     if (stopped) return;
@@ -90,7 +80,6 @@ export function createCaptureLoop({ video, view, getShot, getPrivate, onState, o
         }
       }
       if (priv && lastMask) {
-        drawBlurred(vw, vh);
         if (maskCanvas.width !== lastMask.width || maskCanvas.height !== lastMask.height) {
           maskCanvas.width = lastMask.width;
           maskCanvas.height = lastMask.height;
@@ -98,6 +87,7 @@ export function createCaptureLoop({ video, view, getShot, getPrivate, onState, o
         const md = mctx.createImageData(lastMask.width, lastMask.height);
         for (let i = 0; i < lastMask.labels.length; i += 1) md.data[i * 4 + 3] = lastMask.labels[i] === 0 ? 0 : 255;
         mctx.putImageData(md, 0, 0);
+        paintBackground(vctx, video, maskCanvas, vw, vh, 28, sheets);
         if (person.width !== vw || person.height !== vh) {
           person.width = vw;
           person.height = vh;
@@ -111,7 +101,7 @@ export function createCaptureLoop({ video, view, getShot, getPrivate, onState, o
         pctx.globalCompositeOperation = 'source-over';
         vctx.drawImage(person, 0, 0);
       } else if (priv) {
-        drawBlurred(vw, vh);
+        paintBackground(vctx, video, null, vw, vh, 28, sheets);
       } else {
         vctx.drawImage(video, 0, 0);
       }

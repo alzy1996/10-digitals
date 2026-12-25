@@ -12,6 +12,7 @@ Hair (KHUSLA) + Nails (Nail Mirror) + Beard (LIHYA) in one salon system on Fireb
 | 3 | Service picker, Nails screens (Nail Mirror), Beard screens (LIHYA) on the shared client and team | Done |
 | 4 | Visit card (all services of one visit, PDF, WhatsApp), dashboard and reports per service | Done |
 | 5 | Branding, RTL / phone checks, GitHub Pages demo | Done (real devices: Sam, see below) |
+| Version 2 | New nail and hair engines, hairstyles to put on, website | Built and checked here; real phones: Sam, see below |
 
 Sam approved all phases at once ("Approved all phases"), so 3–5 were built without stopping.
 
@@ -29,7 +30,7 @@ Sam approved all phases at once ("Approved all phases"), so 3–5 were built wit
 | 8 | Nail finish / shape / type keys are exactly Nail Mirror's taxonomy (16 finishes, 8 shapes, 7 types); a unit test pins it | Single source of truth |
 | 9 | Beard design and Cut Card rules copied from LIHYA (zones 0–300 mm, short scalars only) | Same limits as the tested LIHYA rules |
 | 10 | Runtimes load from pinned CDNs (`src/ai/shared/cdn.js`): ONNX Runtime for nails, transformers.js 4.3.1 for the beard age model (OFF). Three.js is an npm dependency, loaded only in Beard | Keeps the app shell under 2 MB and off Firebase Hosting transfer |
-| 11 | Nail Mirror's MobileSAM model (18 MB) was in `public/models` (served by Hosting). Not copied: Phase 3 moves it to a pinned CDN or keeps the fine-fit optional | 18 MB per first use would eat the 10 GB/month Hosting free transfer (~550 loads) |
+| 11 | Nail Mirror's MobileSAM model (18 MB) was in `public/models` (served by Hosting). Not copied, and since version 2 not used at all (see 27) | 18 MB per first use would eat the Hosting free transfer |
 | 12 | Arabic app name "كير آند أس" (transliteration). One line in `src/config/app.js` | Sam picked "Care & Us"; change the Arabic there if wanted |
 | 13 | Firebase web config only in GitHub Secrets / `.env.local`, never in a file | Sam's rule. It is a public identifier protected by App Check + rules, but still kept out of the repo |
 | 14 | Emulator project id `demo-careandus` | Local runs never touch the real project |
@@ -48,8 +49,80 @@ Sam approved all phases at once ("Approved all phases"), so 3–5 were built wit
 | 22 | Beard guard chart and beard growth (mm/day) live in salon settings (`guardChart` ≤ 40 guards, `beardGrowthMmPerDay` 0.1–1) | From LIHYA; owner-only write, rules-tested |
 | 23 | The Nails studio keeps Nail Mirror's dark full-screen camera look; Hair and Beard use the light Care & Us look | Nail colours read truer on dark; the studio is a camera screen |
 | 24 | Beard texts address the customer in the masculine, Hair and Nails in the feminine (as in the original apps); Try at home for several services uses a neutral line | Who the customer is in each service |
-| 25 | MobileSAM nail fine-fit is off unless `VITE_SAM_BASE` points at a CDN copy of the model | The 18 MB model must not be served from free Hosting |
+| 25 | (Replaced by 27.) MobileSAM nail fine-fit was off unless `VITE_SAM_BASE` pointed at a copy of the model | The 18 MB model must not be served from free Hosting |
 | 26 | The app name in the browser, manifest and texts is "Care & Us" / "كير آند أس" | Sam's name for the system |
+
+## Decisions (version 2: nails, hair, website)
+
+Asked for by Sam: polish that sits on the real nail and follows the hand, colours that look real, hairstyles that can
+be put on, free engines only, and a website that looks like his reference picture and the two reference videos.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 27 | Nails: our own small network (`public/models/nailnet-v2.tflite`, 351 KB, 0.14 M parameters) finds the outline of every nail | The old engine guessed an oval from the hand points. The ready-made YOLO nail models are AGPL-3.0 (the whole app would have to be opened), Snap Camera Kit needs a Snap account and token |
+| 28 | The picture that is searched is the picture that is shown. Nothing smooths the position over time | That was the lag: the polish of an older frame on a newer one |
+| 29 | Photo mode looks at every nail four more times, moves the outline onto the real colour edge and draws it as one smooth curve | A photo has time; the edge is what people judge |
+| 30 | Something found without a hand must be very sure and must fit the size of the other nails and the palm | Lamps, sleeves and the light between two fingers are not nails |
+| 31 | Hair colour is calculated in CIELAB with a curve measured on real dyed hair; the light of the photo (white of the eyes, cheeks) is applied to it | The old way painted one flat colour over the hair |
+| 32 | Hairstyles are pictures that hold only light and shape. They lie on an average head and follow the 78 points of the face; hair below the jaw hangs and swings | One picture works in every shade, on every head, live and in photos |
+| 33 | The people on the hairstyle pictures do not exist. The pictures were made on our own computer with RealVisXL V5.0 Lightning (licence CreativeML Open RAIL++-M: commercial use allowed, its use restrictions apply) | No model release, no photo rights |
+| 34 | For a style shorter than the own hair, what lies behind the hair is filled in on the device (MI-GAN) and then coloured only from the real wall, skin and clothes | A drawing may decide a shape, never a colour |
+| 35 | Hair over an eye: no style is put on, the app asks for another photo. Very long hair with a short style: a hint | What is not in the photo is not invented |
+| 36 | Website on `/` for visitors, the staff app for people who are signed in. Its bookings land in the same `requests/` as Try at home and on one page, Owner -> Requests | Hair and beard requests were stored, but no screen showed them |
+| 37 | A booking without a chosen design stores empty `params` | The strict design check refused every plain nail booking; only WhatsApp opened |
+| 38 | Arabic stays the first language. `?lang=en` or `?lang=ar` at the end of a link chooses it | One link per language for Instagram |
+| 39 | `check:size` has one budget per part: app 2 MB, website media 2.5 MB, hairstyles 1.2 MB, own nail and hair networks 0.8 MB | Only the app loads for everyone. The free Hosting plan sends 360 MB a day: about 100 to 200 new website visitors a day |
+| 40 | The nail network also answers which way the tip is (two more values per pixel, learned from hands whose finger bones are known) | A French tip, a long shape and the light must sit on the right end, also in close-ups where no whole hand can be found. Guessing it from the skin colour was often wrong |
+| 41 | Close-ups: the photo is searched at three sizes, then once more turned the way the nails point, and a little over its edge. Nails that touch are cut apart at the weakest line; a hand has at most five | Most missed nails had been seen by the network, but our code merged or dropped them |
+| 42 | The new polish keeps the real light: reflections of the photo shine through, a white tip or a pale moon does not | Otherwise the old French tip shows as a milky smear |
+| 43 | The models loaded from other servers are kept on the phone by rules written out in full; `check:size` fails when a server has no rule | In version 1 the rules lost their values in the built service worker, so nothing was kept for offline use |
+| 44 | Live: the nail network searches the picture by itself, a few tiles per frame, always where it has not looked for longest | In about half of all close-ups the hand detector finds no hand at all, and people hold their nails close to the camera |
+| 45 | Live: a nail is recognised by its place, not by the name of its finger | The hand detector mixes up fingers on curled or crossed hands; the polish then jumped or went out |
+| 46 | The hand is used as a ruler (MediaPipe gives it in centimetres): a find that is not 0.4 to 2.7 cm big is no nail. | The laptop seen between thumb and finger was painted as one giant nail |
+| 47 | The hand detector gets the picture with a grey border every second time while it finds no hand | A hand that fills the picture is found more often that way (22 instead of 16 of 52 close-ups) |
+| 48 | The outline follows a white tip to its end, and a nail whose tip was missed is turned back by its two sides | The network is unsure where a white tip lies on pale skin; the old tip looked out under the new polish |
+| 49 | One bad frame is skipped; it can never stop the mirror | A single error inside the loop froze the picture |
+| 50 | Live: something found away from every fingertip counts only after a second look, and never on a face (MediaPipe face detector, 230 KB, started only then) | Eyes, lips and earrings were painted for a moment |
+| 51 | Polish keeps its colour in the light: glow in the same hue, shadows of metal polish go to brown, one material from the base to the tip. The chosen length starts from an ordinary nail | Red turned pink in the light, gold turned green, an extension looked glued on |
+| 52 | Hair: ears, eyebrows, lashes, the parting, the skin between short hair and the wall between curls are not dyed; single strands in front of the wall are | These spots give a filter away first |
+| 53 | Highlights, balayage and the other techniques follow the real strands of the photo; curls use their own curls. Roots start at the outline of the face | Painted stripes and soft clouds looked like a filter |
+| 54 | Hair cropped short gets the new colour only on its light tips, with a note that the hair is too short for the technique | There is no strand to paint yet |
+| 55 | Split dye, shadow root and colour melt without a second shade keep the client's own colour in that part | A guessed second colour is a colour nobody chose |
+| 56 | Hard light from one side stays visible in the new colour, and a hairstyle that is put on is lit from the same side as the face (measured on 13 portraits) | New hair was brighter on the shaded side of the face |
+| 57 | The suggestions show the client wearing each cut, at most two of one kind of cut | A dashed line says little; four of six suggestions were the same pixie |
+| 58 | The network that draws the wall behind removed hair runs in its own worker | The screen stood still while it worked |
+| 59 | Private Mode: the blurred background is made without the person | Hair and clothes glowed into the wall around them |
+| 60 | Live hair mirror: our own small network (`public/models/hairnet-v1.tflite`, 336 KB, 0.15 M parameters) looks at the hair on every frame, in a crop that follows the hair. A bigger Google model was its teacher | The big model (16 MB) must run on the processor of an iPhone and was too slow there; the small old one lost dark hair and painted eyelids |
+| 61 | Live: strands and zones are calculated on the graphics chip from every frame, on a pattern that is fixed to the head | Highlights swam over the hair |
+| 62 | The hair length counts from the parting, and the scale from the eyes is corrected by 9 % (`analysis/length.js`, `analysis/scale.js`). The stylist can still set it with − and + | It said 13 cm for shoulder-length hair: strands were counted from the temples, and MediaPipe's ring around the iris is a little too big (12 portraits gave 57 mm between the pupils, people have about 62) |
+| 63 | Single strands mirror more light the darker the dye is, with a soft upper limit | Dark shades looked matt. The surface of a hair mirrors the lamp whatever its pigment is |
+| 64 | A suggested cut that is longer than the hair says "Needs longer hair" | The picture shows a style she can not get today |
+| 65 | Our two small networks (nails, live hair) run on the processor on every device (`tracking/nailNet.js`, `live/hairNet.js`) | MediaPipe 1.1 cannot build them for the graphics chip: every phone lost time on an attempt that always failed. Google's own networks do run there and give the same answer |
+| 66 | Live hair mirror: only hair that hangs together with the head is coloured (`ownHairOnly` in `live/view.js`) | A plant and other people beside the client got the colour |
+| 67 | Live hair mirror: when no hair hangs beside the face, nothing below the mouth is coloured (`beardStays` in `analysis/profile.js`) | The lower part of a full beard was dyed together with the hair |
+| 68 | Live hair mirror: the answer of the small network is stretched (`clear` in `live/hairNet.js`), the ends of the eyebrows and the skin between the strands of a dark fringe stay undyed (`faceZones`, `bare` in `render/paint.js`), the strand behind the far cheek is followed on its own (`live/farStrand.js`) | The colour lay on the hair like a veil, a pale band stood at the fringe, the hair on the far side kept its old colour |
+| 69 | Live nails: the search looks at places with skin first, and in every frame while no hand is found | A nail that comes into the picture gets its polish sooner |
+| 70 | Live nails: something found away from every fingertip is followed, but painted only when the network has seen a clear way to its tip in two looks. On the lowest finger bones, the wrist and the forearm it has to be almost certain, and with two hands found nothing far from them counts | Lamps, watch faces, stones and buttons are as smooth and round as a nail, but they have no tip |
+| 71 | How far hair hangs down is measured along the head (`tipsBelow` in `render/zones.js`); peekaboo goes smoothly from "the lower third" to "everything below the jaw" | On a tilted head or a bob the hidden colour sat on the wrong side |
+| 72 | Dark hair cropped short: every pixel is split into its share of hair and its share of skin, only the hair takes the dye | The scalp shone in the new colour |
+| 73 | Suggestions: what can be done today comes first, then the own hair in a new colour, then at most three looks that need longer hair. A cut that keeps the length shows the own hair | A client with short hair got mostly long cuts |
+| 74 | A toner is a thin coat over the own colour, also when its shade is much darker. Light hair dyed dark keeps the shine of its strands. Root touch-up on cropped hair covers all of it | White hair in black looked like a painted cap, a dark toner like one flat grey |
+| 75 | The website belongs to the only salon of the project; `VITE_SITE_SALON` is needed only when there are several (`site/salon.js`) | A setting that is forgotten would have cost bookings without anybody noticing |
+| 76 | "Book now" asks for the salon again when the first answer is missing, then opens WhatsApp and saves the booking (`openChat` in `site/booking.js`). The new window says "Opening WhatsApp" and waits up to 12 seconds for the number | With a weak signal WhatsApp opened without a number and nothing was saved |
+| 77 | The `lang` inside Firebase's own sign-in links is ignored, and the login page goes on only when the app knows who signed in | A new owner landed on the website in English instead of the start screen in Arabic |
+| 78 | Live mirror with a new hairstyle: the strip around the own hair is cleared together with it (`strip` in `render/wear.js`) | Strands lit from behind stayed as a thin bright line around the head |
+
+### Where the new parts come from
+
+| Part | Source, licence |
+| --- | --- |
+| Nail network | Start weights LCNet 0.5 (timm), Apache-2.0. Training photos: 29 CC0 photos (vpapenko/nails-segmentation-dataset; photos that looked taken from the web were left out) and 866 CC BY 2.0 photos of Open Images, credited one by one in `docs/nail-model-photo-credits.csv` |
+| Live hair network | Start weights LCNet 0.5 (timm), Apache-2.0. Teacher: MediaPipe selfie multiclass (Google, Apache-2.0). Photos: 8,168 of Open Images (CC BY 2.0), credited one by one in `docs/hair-model-photo-credits.csv` |
+| Average head | MediaPipe canonical face model, Apache-2.0 (78 of its points in `src/ai/hair/style/fit.js`) |
+| Hair, face and hand models | MediaPipe, Apache-2.0 (as before; new: the face detector of the nail mirror) |
+| Background behind the hair | MI-GAN, MIT (as before), now also for hairstyles |
+| Website photos | Pexels licence (free for commercial use, no credit needed). Photo numbers: 19468309 (first screen), 19227482, 7389110, 19588500 (slider), 3557600 (round picture), 16689795, 19963482, 19375661 (three cards), 6612376, 5326675 (small round pictures). Nails, chrome and gold on them were made in Blender 5.3 |
+| Fonts | League Spartan, Readex Pro, Playpen Sans Arabic: SIL OFL 1.1 |
 
 ## Test results (Phase 2)
 
@@ -76,10 +149,31 @@ Sam approved all phases at once ("Approved all phases"), so 3–5 were built wit
   Nails studio, Beard capture, every owner screen, dashboard filter, Try at home with three services,
   deep link, no page errors.
 
+## Test results (version 2)
+
+- `npm run lint` 0 warnings; `npm test` 393 unit tests; `npm run test:rules` 138 rules tests; `npm run build`,
+  `npm run build:pages` and `npm run check:size` pass (app 1.81 of 2.00 MB, website media 1.95 of 2.50 MB,
+  hairstyles 0.80 of 1.20 MB, own networks 0.55 of 0.80 MB).
+- `scripts/e2e.cjs` against the Auth and Firestore emulators: 23/23, from the e-mail link of a new owner over the
+  whole hair consultation, agreement card, reports and Look Code to a booking on the website that arrives under Requests.
+- Nails, photo: 92 labelled nails the network never saw: overlap with the hand-drawn outline 0.83 on average,
+  0.89 for the middle one, no wrong spot. Nails, live, on moving photos: the nail is found in 94 % of the frames
+  (version 1 on the same eight photos: 9 %), wrong spots 1 of 2,753 (version 1: 168 of 520).
+- Nails, live, on 199 ordinary photos: 465 nails painted; still painted by mistake: a cassette reel, a candle, some
+  knobs of a music device and two spots on a skull.
+- Hair, live, on 19 portraits: 0.77 overlap with the exact mask of the photo mode. All twelve looks checked on two clips.
+- The app without a network after the first visit: page, networks, face model and hairstyles come from the phone.
+
 ## Not yet (honest)
 
 - Real phones for all three services (camera, speed, PDF on iPhone): `docs/hair-BUILD_NOTES.md` §7
   applies to every service.
 - The 4-photo beard capture was tested with a front pose only (fake camera); Live AR untested.
-- Size margin is 0.10 MB: the next big feature should load lazily or drop a font weight.
+- The new nail and hair mirrors were tested with photos, stock clips and photos moved by the computer,
+  never with a real phone in a real hand. Their speed on phones is not measured.
+- Nails that are cut by the edge of the picture, seen from the side or bitten very short can be missed.
+  A real nail that is longer than the chosen length can not be shortened in the preview.
+- Hair: strands that lie over the face keep their own colour in places. Where long hair is taken away for
+  a short style, the wall and the clothes behind it are drawn, not real. The length is an estimate from
+  one photo: measure before cutting.
 - The home "New client" button says عميلة (feminine) even in a beard-only salon.

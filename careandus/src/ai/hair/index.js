@@ -14,9 +14,12 @@ export { hexToLab, labToHex, labToRgb, rgbToLab, deltaE2000, MST_HEX, nearestMst
 export { levelFromL, LEVEL_L } from './analysis/hairLevel.js';
 export { cmToPx, pxToCm, roundLengthCm } from './analysis/scale.js';
 export { createRenderer, webgl2Available } from './render/renderer.js';
-export { buildAux, buildLiveAux } from './render/textures.js';
-export { lookDrawParams, shadeLab } from './render/look.js';
-export { techniqueUniforms, levelLabOf, TECH_IDS } from './render/techniques.js';
+export { loadStyle } from './style/library.js';
+export { cleanPlate, hairInTheWay, ownHairIsShort } from './style/plate.js';
+export { HairMirror } from './live/HairMirror.js';
+export { buildAux } from './render/textures.js';
+export { liveDrawParams, lookDrawParams, shadeLab } from './render/look.js';
+export { techniqueUniforms, levelLabOf, NEEDS_LENGTH, TECH_IDS } from './render/techniques.js';
 export { lightUniforms } from './render/lightSwitch.js';
 export { finishUniforms } from './render/finishes.js';
 export { silhouettePath, defaultLengthY, faceGeometry } from './render/silhouette.js';
@@ -29,7 +32,6 @@ export { rootBandCm, lowMaintenanceScore, lineSoftness, learnGrowthRate, effecti
 export { hennaStageLab, hennaLightenedStages } from './color/henna.js';
 export { gainsFromWhite, measureRegion, repeatability } from './color/swatchScan.js';
 export { cardGains, sampleSquare } from './capture/whiteCard.js';
-export { segmentHairVideo } from './models/hairSegmenter.js';
 export { BAND_CM, cutTargetCm } from './recommend/cutScore.js';
 export { techniqueZone } from './recommend/colorScore.js';
 export { planLift, session1Lab, safePath, pigmentLab, developerFor };

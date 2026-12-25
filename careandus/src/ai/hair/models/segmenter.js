@@ -57,6 +57,17 @@ export async function segmentImage(image) {
   return copyResult(s.segment(image));
 }
 
+/** All six class maps with their confidence (0..1): { width, height, maps: Float32Array[6] }. */
+export async function segmentClasses(image) {
+  const s = await getSegmenter('IMAGE');
+  const res = s.segment(image);
+  const masks = res.confidenceMasks || [];
+  const out = { width: masks[0]?.width, height: masks[0]?.height, maps: masks.map((m) => Float32Array.from(m.getAsFloat32Array())) };
+  masks.forEach((m) => m.close());
+  res.categoryMask?.close();
+  return out;
+}
+
 export async function segmentVideo(video, ts) {
   const s = await getSegmenter('VIDEO');
   return copyResult(s.segmentForVideo(video, ts));

@@ -2,7 +2,7 @@
 export const APP = {
   name: 'Care & Us',
   nameAr: 'كير آند أس',
-  studio: '10 Digital',
+  studio: '\u206610 Digital\u2069', // the two marks keep the name in one piece inside Arabic text
   version: '1.0.0',
 };
 

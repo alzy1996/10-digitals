@@ -40,6 +40,40 @@ describe('Recommendation engine (PRD 6)', () => {
     const pairs = r.looks.map((l) => `${l.cutFamily}/${l.colorFamily}`);
     expect(new Set(pairs).size).toBe(pairs.length);
   });
+  it('shows at most two looks of one cut family', () => {
+    const r = recommendLooks(catalog, profile({ faceShape: { top: 'diamond', scores: { oval: 0.14, heart: 0, round: 0, square: 0, oblong: 0.07, diamond: 0.79, triangle: 0 } } }), { change: 'both' });
+    const families = r.looks.map((l) => l.cutFamily);
+    for (const f of families) expect(families.filter((x) => x === f).length).toBeLessThanOrEqual(2);
+    expect(r.looks).toHaveLength(6);
+  });
+  describe('hair does not grow in the chair', () => {
+    const cropped = profile({ faceShape: { top: 'round', scores: { oval: 0.1, heart: 0, round: 0.8, square: 0.1, oblong: 0, diamond: 0, triangle: 0 } }, hair: { ...profile().hair, texture: 'coily', lengthBand: 'very-short', lengthCm: 5 } });
+    const later = (r) => r.looks.map((l) => Boolean(l.cut?.tooLong));
+
+    it('what can be done today comes first, at most three looks ask for longer hair', () => {
+      for (const p of [cropped, profile({ hair: { ...profile().hair, lengthBand: 'chin', lengthCm: 22 } }), profile()]) {
+        const r = recommendLooks(catalog, p, { change: 'both' });
+        expect(r.looks).toHaveLength(6);
+        expect(later(r)).toEqual(later(r).slice().sort());
+        expect(later(r).filter(Boolean).length).toBeLessThanOrEqual(3);
+      }
+    });
+    it('short hair with little to choose from also gets new colors as it is', () => {
+      const own = (p) => recommendLooks(catalog, p, { change: 'both' }).looks.filter((l) => !l.cut);
+      expect(own(cropped).length).toBeGreaterThan(0);
+      expect(own(cropped).length).toBeLessThanOrEqual(2);
+      for (const l of own(cropped)) expect(l.color).toBeTruthy();
+      // and rather that than a cut that does not suit this hair
+      const wavy = recommendLooks(catalog, profile({ hair: { ...profile().hair, lengthBand: 'short', lengthCm: 10 } }), { change: 'both' });
+      expect(wavy.looks.map((l) => l.cut?.id)).not.toContain('curly-dry-cut');
+      expect(own(profile())).toHaveLength(0);
+    });
+    it('whoever only wants a cut still gets six ideas', () => {
+      const r = recommendLooks(catalog, cropped, { change: 'cut' });
+      expect(r.looks.every((l) => l.cut)).toBe(true);
+      expect(later(r)[0]).toBe(false);
+    });
+  });
   it('shows at most 3 reason chips per look', () => {
     const r = recommendLooks(catalog, profile(), { change: 'both' });
     for (const lk of r.looks) expect(lk.reasons.length).toBeLessThanOrEqual(3);
