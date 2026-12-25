@@ -111,6 +111,8 @@ be put on, free engines only, and a website that looks like his reference pictur
 | 76 | "Book now" asks for the salon again when the first answer is missing, then opens WhatsApp and saves the booking (`openChat` in `site/booking.js`). The new window says "Opening WhatsApp" and waits up to 12 seconds for the number | With a weak signal WhatsApp opened without a number and nothing was saved |
 | 77 | The `lang` inside Firebase's own sign-in links is ignored, and the login page goes on only when the app knows who signed in | A new owner landed on the website in English instead of the start screen in Arabic |
 | 78 | Live mirror with a new hairstyle: the strip around the own hair is cleared together with it (`strip` in `render/wear.js`) | Strands lit from behind stayed as a thin bright line around the head |
+| 79 | Live nails: a nail counts as followed when it was seen in the last two pictures, not only in the last 200 ms. Missed in one picture, it is looked for in the next and goes on at once. From 200 ms per picture on the hand detector works on every one | On a phone that manages five pictures per second or fewer every nail was new in every picture, and new nails are not painted yet: the mirror showed no polish at all |
+| 80 | The swing of a hairstyle is worked out for the real time between two pictures, in steps of 50 ms | On a slow phone the tips followed the head in slow motion |
 
 ### Where the new parts come from
 
@@ -151,7 +153,7 @@ be put on, free engines only, and a website that looks like his reference pictur
 
 ## Test results (version 2)
 
-- `npm run lint` 0 warnings; `npm test` 393 unit tests; `npm run test:rules` 138 rules tests; `npm run build`,
+- `npm run lint` 0 warnings; `npm test` 399 unit tests; `npm run test:rules` 138 rules tests; `npm run build`,
   `npm run build:pages` and `npm run check:size` pass (app 1.81 of 2.00 MB, website media 1.95 of 2.50 MB,
   hairstyles 0.80 of 1.20 MB, own networks 0.55 of 0.80 MB).
 - `scripts/e2e.cjs` against the Auth and Firestore emulators: 23/23, from the e-mail link of a new owner over the
@@ -159,6 +161,8 @@ be put on, free engines only, and a website that looks like his reference pictur
 - Nails, photo: 92 labelled nails the network never saw: overlap with the hand-drawn outline 0.83 on average,
   0.89 for the middle one, no wrong spot. Nails, live, on moving photos: the nail is found in 94 % of the frames
   (version 1 on the same eight photos: 9 %), wrong spots 1 of 2,753 (version 1: 168 of 520).
+- Nails, live, with fewer pictures per second (six moving photos): the nail is found in 93 % of the pictures at 25 per
+  second, 88 % at 10, 83 % at 6, 66 % at 4 and 37 % at 2, without a wrong spot. A hand held calmly keeps its nails at 2.
 - Nails, live, on 199 ordinary photos: 465 nails painted; still painted by mistake: a cassette reel, a candle, some
   knobs of a music device and two spots on a skull.
 - Hair, live, on 19 portraits: 0.77 overlap with the exact mask of the photo mode. All twelve looks checked on two clips.

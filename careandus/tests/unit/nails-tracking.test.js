@@ -404,6 +404,57 @@ describe('which nail is which', () => {
   });
 });
 
+describe('the mirror on a fast and on a slow phone', () => {
+  /** Three nails side by side, the first one at x. */
+  const hand = (x) => [0, 1, 2].map((i) => ({ cx: x + 90 * i, cy: 300, ux: 0, uy: -1, len: 50, wid: 40 }));
+
+  /** The live tracker itself; only the network's part, telling the nail in a tile, is played by the test. Returns show(nails, ms) -> how many are painted. */
+  function mirror() {
+    let world = [];
+    const finder = Object.assign(Object.create(NailFinder.prototype), { atlas: new Uint8Array(2 * STRIP_W * TILE), doubtful: () => false, colours: () => {} });
+    finder.reset();
+    const inside = (tile) => world.find((n) => Math.hypot(n.cx - tile.cx, n.cy - tile.cy) < 0.3 * tile.side);
+    finder.scanFrame = (net, level, W, H, jobs) => {
+      for (const n of world.filter((v) => !jobs.some((j) => inside(j.tile) === v))) {
+        jobs.push({ key: `free${finder.free++}:index`, finger: 'index', bone: null, tile: followTile({ ...n, finger: 'index' }, null) });
+      }
+    };
+    finder.look = (net, level, jobs, each) => jobs.forEach((job) => each(job));
+    finder.pick = ({ tile, key, finger }) => inside(tile) && { ...inside(tile), key, finger, tile, conf: 0.93, tip: [0, -1], left: [1, 1], right: [1, 1], mask: nailMask() };
+    return (nails, t) => {
+      world = nails;
+      return finder.live(null, null, 960, 720, t, null).filter((n) => n.alpha > 0.4).length;
+    };
+  }
+  /** The same pictures, `ms` apart. */
+  const watch = (ms, pictures) => {
+    const show = mirror();
+    return pictures.map((nails, i) => show(nails, 5000 + ms * i));
+  };
+  const speeds = [40, 100, 200, 260, 500, 1000, 2500];
+
+  it('nails are painted from the second picture on, however long one picture takes', () => {
+    for (const ms of speeds) expect([ms, watch(ms, [0, 1, 2, 3, 4].map(() => hand(300)))]).toEqual([ms, [0, 3, 3, 3, 3]]);
+  });
+  it('also when the hand moves on from picture to picture', () => {
+    for (const ms of speeds) expect([ms, watch(ms, [0, 1, 2, 3, 4].map((i) => hand(300 + 14 * i)))]).toEqual([ms, [0, 3, 3, 3, 3]]);
+  });
+  it('missed in one picture, the nail is back at once in the next', () => {
+    expect(watch(250, [hand(300), hand(300), [], hand(300), hand(300)])).toEqual([0, 3, 0, 3, 3]);
+    expect(watch(1000, [hand(300), hand(300), [], hand(300), hand(300)])).toEqual([0, 3, 0, 3, 3]);
+  });
+  it('away for longer, it has to be seen twice again', () => {
+    expect(watch(250, [hand(300), hand(300), [], [], [], hand(300), hand(300)])).toEqual([0, 3, 0, 0, 0, 0, 3]);
+  });
+  it('nothing stays painted when the hand left while the app was in the background', () => {
+    const show = mirror();
+    for (const i of [0, 1, 2, 3, 4]) show(hand(300), 5000 + 40 * i);
+    expect(show([], 65000)).toBe(0);
+    expect(show(hand(500), 65040)).toBe(0);
+    expect(show(hand(500), 65080)).toBe(3);
+  });
+});
+
 describe('which way a finished nail points', () => {
   const lean = (m) => (Math.atan2(m.ux, -m.uy) * 180) / Math.PI;
   const wide = nailMask({ len: 38, wid: 36, lean: rad(38), p: 4 });

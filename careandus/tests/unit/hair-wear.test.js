@@ -83,6 +83,16 @@ describe('wearing a hairstyle', () => {
     for (let i = 0; i < 90; i += 1) last = swing(at(230), 1 / 30);
     expect(Math.abs(last)).toBeLessThan(0.05);
   });
+  it('on a slow phone they come to rest just as fast', () => {
+    const at = (cx) => headFrom(person({ s: 9, cx, cy: 230 }));
+    for (const fps of [30, 10, 4, 2]) {
+      const swing = createSwing();
+      swing(at(200), 1 / fps);
+      let last;
+      for (let t = 0; t < 0.5; t += 1 / fps) last = swing(at(230), 1 / fps);
+      expect([fps, Math.abs(last) < 0.3]).toEqual([fps, true]);
+    }
+  });
 });
 
 describe('calm but never late', () => {

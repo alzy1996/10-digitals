@@ -246,18 +246,20 @@ export function behindCheek({ mx, my, pxPerCm }) {
   return { far, x: -far * cm * mx[0], y: -far * cm * my[0] };
 }
 
-/** The tips follow the head a moment later (a damped spring), like real hair. */
+/** The tips follow the head a moment later (a damped spring), like real hair, and just as fast on a slow phone. */
 export function createSwing() {
   let last = null;
   let offset = 0;
   let speed = 0;
   return (head, seconds) => {
     const x = (head.mx[3] - head.mx[1] * 6) / head.pxPerCm;
-    const dt = Math.min(0.05, Math.max(0.001, seconds));
     if (last !== null && Math.abs(x - last) < 12) offset -= (x - last) * 0.9;
     last = x;
-    speed += (-70 * offset - 9 * speed) * dt;
-    offset = Math.max(-5, Math.min(5, offset + speed * dt));
+    for (let left = Math.min(1, Math.max(0.001, seconds)); left > 1e-6; left -= 0.05) {
+      const dt = Math.min(0.05, left); // a longer step would make the spring fly apart
+      speed += (-70 * offset - 9 * speed) * dt;
+      offset = Math.max(-5, Math.min(5, offset + speed * dt));
+    }
     return offset;
   };
 }

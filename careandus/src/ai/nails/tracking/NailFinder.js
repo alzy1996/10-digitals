@@ -18,6 +18,8 @@ const LOOKS = 15 // live: tiles per frame at most
 const FADE_IN = 80 // ms
 const FADE_OUT = 130
 const KEEP = 1500 // ms a finger remembers where its nail was
+const RECENT = 200 // ms: a nail seen so short a time ago is still being followed, ...
+const PICTURES = 2 // ... and so is one seen in the last two pictures: a slow phone needs longer than that for a single one
 const QUIET = 24 // so many strips look at the whole picture about twice
 export const FINE = 192 // mask resolution in photo mode
 // How sure the network must be (mean over the outline). Real nails score 0.85 to 0.95, a painted fingertip 0.69.
@@ -397,7 +399,7 @@ export class NailFinder {
     this.lastT = t
     this.frameNo++
     const level = [{ source, k: 1, w: W, h: H }]
-    const last = [...this.tracks.values()].filter((tr) => tr.nail && !tr.gone && t - tr.seen < 200)
+    const last = [...this.tracks.values()].filter((tr) => tr.nail && !tr.gone && this.recent(tr, t))
     if (hands) this.rulers = hands.map((h) => rulerOf(h, W, H)).filter(Boolean)
     const jobs = this.plan(hands, W, H, last)
     this.scanFrame(net, level, W, H, jobs, last)
@@ -523,6 +525,11 @@ export class NailFinder {
     return jobs.length <= LOOKS ? jobs : [...jobs.filter((j) => j.was), ...jobs.filter((j) => !j.was)].slice(0, LOOKS)
   }
 
+  /** Is this nail still being followed? */
+  recent(tr, t) {
+    return t - tr.seen < RECENT || this.frameNo - tr.picture <= PICTURES
+  }
+
   /** The nail goes on as the one it was (f.tr), or starts as a new one. Returns its track, or undefined if it is not sure enough. */
   follow(f, taken, t, dt, known) {
     const { job } = f
@@ -557,7 +564,7 @@ export class NailFinder {
       was = turnRound(was)
       tr.basis = null
     }
-    if (was && t - tr.seen < 260) {
+    if (was && this.recent(tr, t)) {
       const size = Math.max(nail.len, nail.wid)
       const move = Math.hypot(nail.cx - was.cx, nail.cy - was.cy) / size
       const turn = Math.abs(nail.ux * was.uy - nail.uy * was.ux)
@@ -579,6 +586,7 @@ export class NailFinder {
     nail.mask = null
     tr.nail = nail
     tr.seen = t
+    tr.picture = this.frameNo
     if (job.bone && job.key !== tr.key) tr.basis = mixBasis(tr.basis, nailBasis(null, tr.finger, nail.ux, nail.uy), tr.basis ? 0.1 : 1)
     else if (job.bone) {
       tr.memo = boneMemo(job.bone, nail, tr.memo)
@@ -603,8 +611,11 @@ export class NailFinder {
     tr.alpha -= dt / FADE_OUT
     if (tr.alpha <= 0) {
       tr.alpha = 0
-      tr.nail = null
-      return
+      // no longer painted, but on a slow phone still looked for: found again, it goes on at once
+      if (this.frameNo - tr.picture > PICTURES) {
+        tr.nail = null
+        return
+      }
     }
     if (!bone || !tr.memo || drift) {
       const [dx, dy] = drift || [0, 0]

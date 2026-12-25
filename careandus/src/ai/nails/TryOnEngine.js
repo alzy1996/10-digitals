@@ -15,6 +15,7 @@ import { NailRenderer } from './render/NailRenderer.js'
 const PHOTO_MAX = 1600 // photo / HD capture cap
 const LIVE_MAX = 1280 // live picture cap, long side
 const BUDGET = 30 // ms per live frame before the hand detector gets a break
+const SLOW = 200 // ms from one live frame to the next: from here on it gets none
 
 export class TryOnEngine {
   constructor(canvas, { onStatus, onFrame, onFit } = {}) {
@@ -43,6 +44,7 @@ export class TryOnEngine {
     this.lastStatus = ''
     this.cost = { hand: 0, nail: 0 }
     this.sinceHand = 99
+    this.lastStep = 0
     this.fps = 0
     this._fpsT = performance.now()
     this._fpsN = 0
@@ -131,9 +133,11 @@ export class TryOnEngine {
     }
     this.fctx.drawImage(source, 0, 0, W, H)
 
-    // the hand detector may skip frames on slower phones; the nail network never does
+    // the hand detector may skip frames on slower phones; the nail network never does. On very slow ones the hand moves
+    // too far from one picture to the next to be followed without it.
     const total = this.cost.hand + this.cost.nail
-    const every = !this.net || total < BUDGET ? 1 : total < BUDGET * 1.7 ? 2 : 3
+    const every = !this.net || total < BUDGET || t - this.lastStep > SLOW ? 1 : total < BUDGET * 1.7 ? 2 : 3
+    this.lastStep = t
     const live = this.lastLiveNails || []
     const weak = !live.length || live.some((n) => n.alpha < 0.95 && !n.key.startsWith('free'))
     let hands = null
