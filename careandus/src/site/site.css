@@ -515,7 +515,11 @@ html[lang='ar'] .cu-hero h1 {
   background: #151515 !important;
   color: #fff;
   font-weight: 600;
-  transition: background 0.25s;
+  transition: background 0.25s, opacity 0.25s;
+}
+.cu-book:disabled {
+  opacity: 0.7;
+  cursor: progress;
 }
 .cu-card .cu-card-foot {
   min-height: 0;

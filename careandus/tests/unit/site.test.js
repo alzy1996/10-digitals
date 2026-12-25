@@ -87,28 +87,35 @@ describe('website booking', () => {
     expect(waLink('', 'x')).toBe('https://wa.me/?text=x');
   });
 
-  it('opens WhatsApp in the tap itself, also while the salon has not answered yet', async () => {
+  it('opens WhatsApp in the tap itself; while the salon is unknown the page waits, stores the booking and opens it then', async () => {
     const open = [];
     const page = { assign: vi.fn() };
-    const chat = { opener: 'site', location: { replace: vi.fn() }, document: { head: {}, body: { style: {}, textContent: '' } } };
-    const browser = { open: (...a) => { open.push(a); return a[0] ? null : chat; }, location: page };
+    const chat = { opener: 'site' };
+    const browser = { open: (...a) => { open.push(a); return a[2] ? null : chat; }, location: page };
+    const salon = { whatsapp: '+96891234567' };
+    const pause = () => new Promise((done) => setTimeout(done, 10));
     vi.stubGlobal('window', browser);
     try {
-      openChat({ whatsapp: '+96891234567' }, null, 'x');
+      openChat(salon, null, 'x');
       expect(open).toEqual([['https://wa.me/96891234567?text=x', '_blank', 'noopener']]);
       open.length = 0;
-      const late = openChat(undefined, Promise.resolve({ whatsapp: '+96891234567' }), 'x', 'Opening WhatsApp');
-      expect(open).toEqual([['', '_blank']]); // at once, the address follows
-      expect(chat.document.body.textContent).toBe('Opening WhatsApp');
+      const [found, stored] = [{}, {}];
+      const late = openChat(undefined, new Promise((done) => (found.now = done)), 'x', new Promise((done) => (stored.now = done)));
+      await pause();
+      found.now(salon);
+      await pause();
+      expect(open).toEqual([]); // a new window would send this page to the background before the booking is stored
+      stored.now();
       await late;
-      expect(chat.location.replace).toHaveBeenCalledWith('https://wa.me/96891234567?text=x');
+      expect(open).toEqual([['https://wa.me/96891234567?text=x', '_blank']]);
       expect(chat.opener).toBe(null);
       await openChat(undefined, Promise.reject(new Error('offline')), 'x');
-      expect(chat.location.replace).toHaveBeenLastCalledWith('https://wa.me/?text=x');
-      await openChat(undefined, new Promise(() => {}), 'x', '', 5); // no answer at all: not longer than that
-      expect(chat.location.replace).toHaveBeenCalledTimes(3);
-      browser.open = () => null; // a browser inside another app
-      await openChat(undefined, Promise.resolve({ whatsapp: '+96891234567' }), 'x');
+      expect(open.at(-1)[0]).toBe('https://wa.me/?text=x');
+      await openChat(undefined, new Promise(() => {}), 'x', new Promise(() => {}), 8); // no answer at all: not longer than that
+      expect(open).toHaveLength(3);
+      expect(page.assign).not.toHaveBeenCalled();
+      browser.open = () => null; // too long after the tap, or a browser inside another app
+      await openChat(undefined, Promise.resolve(salon), 'x');
       expect(page.assign).toHaveBeenCalledWith('https://wa.me/96891234567?text=x');
     } finally {
       vi.unstubAllGlobals();

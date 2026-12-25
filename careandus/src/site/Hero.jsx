@@ -132,7 +132,8 @@ export default function Hero({ onTry, onService }) {
         fade: easeOut(clamp(born * 2.2)),
       });
     }
-    return type < 1 || f.now - st.t0 < 2700 || (st.born && born < 1) || Boolean(st.run) || (!calm() && Boolean(s));
+    // the hand breathes while it can be seen; scrolled away it is blurred, and the booking form below needs the time
+    return type < 1 || f.now - st.t0 < 2700 || (st.born && born < 1) || Boolean(st.run) || (!calm() && Boolean(s) && out < 0.5);
   });
 
   return (

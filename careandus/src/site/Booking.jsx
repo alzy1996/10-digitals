@@ -32,6 +32,7 @@ export default function Booking({ service, onService }) {
   const [form, setForm] = useState(EMPTY);
   const [bad, setBad] = useState({});
   const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false); // the salon's number is on its way, then WhatsApp opens
   const [salon, setSalon] = useState(undefined); // undefined: no answer yet, null: this website belongs to no salon
   const [month, setMonth] = useState(() => {
     const d = fromKey(today);
@@ -75,6 +76,7 @@ export default function Booking({ service, onService }) {
 
   const submit = (e) => {
     e.preventDefault();
+    if (busy) return;
     const f = { ...form, service };
     const errors = checkBooking(f, today);
     setBad(errors);
@@ -83,12 +85,15 @@ export default function Booking({ service, onService }) {
       return;
     }
     const answer = salon === undefined ? siteSalon(app.salonId) : Promise.resolve(salon);
-    openChat(salon, answer, bookingText(f, t, lang), t('site.wa_wait'));
-    setDone(true);
     const note = [f.guests !== '1' ? `${t('site.f_guests')}: ${f.guests}` : '', f.code, f.note].filter(Boolean).join(' · ');
-    answer
+    const saved = answer
       .then((s) => s?.tryAtHome && sendRequest(s.id, { section: service, customerName: f.name, customerPhone: f.phone, preferredDate: `${f.day} ${f.time}`, note, lang }))
       .catch((err) => console.warn('[site] the request was not saved; the WhatsApp message still carries it', err));
+    setBusy(true);
+    openChat(salon, answer, bookingText(f, t, lang), saved).finally(() => {
+      setBusy(false);
+      setDone(true);
+    });
   };
   const msg = (k) => (bad[k] ? t(bad[k]) : null);
 
@@ -183,7 +188,7 @@ export default function Booking({ service, onService }) {
         <Input icon="note" id="bk-note" label={t('site.f_note')}>
           <input id="bk-note" value={form.note} placeholder={t('site.f_note')} maxLength={200} onChange={(e) => set({ note: e.target.value })} />
         </Input>
-        <button type="submit" className="cu-book">{t('site.book_now')}</button>
+        <button type="submit" className="cu-book" disabled={busy}>{t(busy ? 'site.wa_wait' : 'site.book_now')}</button>
         <p className="cu-card-foot" role="status">{done ? t('site.book_done') : ''}</p>
       </form>
     </section>

@@ -34,32 +34,23 @@ export function bookingText(f, t, lang) {
 /** Empty number: WhatsApp asks which contact to send it to. */
 export const waLink = (number, text) => `https://wa.me/${String(number || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
-/** Something to read in the new window while it waits for its address. */
-function say(win, words) {
-  const { head, body } = win.document;
-  head.innerHTML = '<meta name="viewport" content="width=device-width,initial-scale=1">'; // an empty page has none
-  body.style.cssText = 'margin:0;height:100vh;display:grid;place-items:center;background:#FAF9F7;color:#141312;font:600 20px system-ui,sans-serif';
-  body.textContent = words;
-}
+/** What the promise brings, or null after `ms` milliseconds. An error counts as no answer. */
+const within = (promise, ms) => Promise.race([promise.catch(() => null), new Promise((done) => setTimeout(done, ms, null))]);
 
 /**
- * Opens WhatsApp with the message ready. Phones open a new window only in the tap itself, so while the salon is
- * still unknown (`salon` is undefined: weak signal) the window opens with `waiting` in it and gets its address with
- * the answer. Without one WhatsApp opens all the same, and the visitor picks the contact.
+ * Opens WhatsApp with the message ready. While the salon is still unknown (`salon` is undefined: weak signal) the
+ * visitor waits on this page: a window opened first would send it to the background, where phones slow a page down
+ * or stop it. Then the booking is stored (`saved`) and WhatsApp opens, in this window when the browser allows no new
+ * one so long after the tap. Without an answer WhatsApp opens all the same, and the visitor picks the contact.
  */
-export async function openChat(salon, answer, text, waiting = '', patience = 12000) {
+export async function openChat(salon, answer, text, saved = answer, patience = 12000) {
   if (salon !== undefined) {
     window.open(waLink(salon?.whatsapp, text), '_blank', 'noopener');
     return;
   }
-  const chat = window.open('', '_blank');
-  if (chat) say(chat, waiting);
-  const found = await Promise.race([answer.catch(() => null), new Promise((done) => setTimeout(done, patience, null))]);
-  const url = waLink(found?.whatsapp, text);
-  if (!chat) {
-    window.location.assign(url); // a browser inside another app has only this window
-    return;
-  }
-  chat.opener = null;
-  chat.location.replace(url);
+  const url = waLink((await within(answer, patience))?.whatsapp, text);
+  await within(saved, patience / 4);
+  const chat = window.open(url, '_blank');
+  if (chat) chat.opener = null;
+  else window.location.assign(url);
 }

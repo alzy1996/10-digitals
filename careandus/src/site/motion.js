@@ -37,7 +37,7 @@ function frame(now) {
   y = Math.abs(target - y) < 0.25 ? target : y + (target - y) * k;
   for (const a of ['x', 'y']) pointer[a] = still ? 0 : pointer[a] + (aim[a] - pointer[a]) * (1 - Math.exp(-dt / 180));
   const vh = window.innerHeight;
-  let again = y !== target || Math.abs(aim.x - pointer.x) + Math.abs(aim.y - pointer.y) > 0.002;
+  let again = y !== target || (!still && Math.abs(aim.x - pointer.x) + Math.abs(aim.y - pointer.y) > 0.002);
   for (const s of scenes) {
     if (!s.ref.current) continue; // the page is being left
     const near = s.top - y < vh * 1.25 && s.top + s.height - y > -vh * 0.25;
