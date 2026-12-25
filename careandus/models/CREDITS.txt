@@ -1,10 +1,10 @@
 The two networks of Care & Us, made for this app.
 
-nailnet-v2.tflite (finds the nails)
+nailnet-v3.tflite (finds the nails)
 Start weights    LCNet 0.5 (timm lcnet_050.ra2_in1k), Apache License 2.0
 Training photos  29 photos of github.com/vpapenko/nails-segmentation-dataset, CC0 1.0
-                 866 photos of Open Images V7, CC BY 2.0. Every author and photo is listed in
-                 careandus/docs/nail-model-photo-credits.csv of the project repository.
+                 8,216 photos of Open Images V7, CC BY 2.0 (866 with hands, 7,350 without). Every author
+                 and photo is listed in careandus/docs/nail-model-photo-credits.csv of the project repository.
 
 hairnet-v1.tflite (finds the hair in the live mirror)
 Start weights    LCNet 0.5 (timm lcnet_050.ra2_in1k), Apache License 2.0
