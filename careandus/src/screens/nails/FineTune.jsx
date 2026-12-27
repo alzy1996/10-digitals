@@ -126,7 +126,7 @@ export function FineTune({ engine, canvas, photoSize, onDone, version, bump }) {
       })}
 
       <div className="absolute inset-x-0 top-[72px] flex justify-center px-3" onClick={(e) => e.stopPropagation()}>
-        <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-black/60 p-1.5 backdrop-blur">
+        <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-stage/60 p-1.5 backdrop-blur">
           <DarkChip on={adding} onClick={() => setAdding((v) => !v)}>
             <Icon name="plus" size={18} />
             {adding ? t('nails.tap_to_add') : t('nails.add_nail')}

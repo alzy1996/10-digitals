@@ -122,6 +122,9 @@ be put on, free engines only, and a website that looks like his reference pictur
 | 87 | Photo mode: the closer look moves its tile until the whole nail lies in the middle. A find whose middle lies on a known nail is that nail | Some nails were painted by half, or had a second small nail on top |
 | 88 | Live nails: a find on no fingertip that is less sure than 0.9 is followed for 150 ms before it is painted | The stone of a ring looks like a nail for one or two pictures |
 | 89 | Website: the hero picture rests as soon as it is scrolled away and blurred (`Hero.jsx`), and with reduced motion a mouse move starts no endless loop (`motion.js`) | It was drawn 60 times a second above the booking form. On a computer without a graphics chip the form had 6 pictures per second, and the salon's number came up to 15 seconds late: WhatsApp opened without it |
+| 90 | One look everywhere: the colours, letters, word mark, black buttons and blush front pages of the website are now the app's own (`styles/tokens.css`, `styles/brand.css`, `components/Logo.jsx`, `components/Front.jsx`). Readex Pro and League Spartan replace IBM Plex Sans Arabic, Fraunces and Amiri | Behind the website the old purple design came back. The token names (`plum`, `clay`) stay, so no screen had to change its logic |
+| 91 | Website menu: "How it works" goes to where its section starts in the page, and the menu marks the section on screen | The section is pinned while the next one slides over it, so from further down the browser thought it was already there and nothing moved. "Home" was always marked |
+| 92 | Website slider: the hair cut-out leaves the frame down to its own tips | A fixed height cut it off in a straight line on wide screens |
 
 ### Where the new parts come from
 

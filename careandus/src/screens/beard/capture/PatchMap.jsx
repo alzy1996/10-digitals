@@ -88,7 +88,7 @@ export default function PatchMap({ zones, unsure = [], className }) {
             <path key={`s${i}`} d={d} strokeWidth={1.5} strokeOpacity={0.9} />
           ))}
         </g>
-        <g fontFamily="Fraunces, 'IBM Plex Sans Arabic', serif" fontWeight={600} textAnchor="middle">
+        <g fontFamily="'League Spartan', 'Readex Pro', sans-serif" fontWeight={600} textAnchor="middle">
           {ZD_ZONES.map((k) => {
             const info = z[k];
             const at = LABEL_AT[k];

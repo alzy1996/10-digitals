@@ -69,7 +69,7 @@ export default function S05Profile() {
               onClick={() => set('skin.mst', i + 1)}
               className={`press grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 ${p.skin.mst === i + 1 ? 'border-plum' : 'border-transparent'}`}
             >
-              <span className="num grid h-10 w-10 place-items-center rounded-full text-xs font-semibold" style={{ background: hex, color: i < 5 ? '#1D1A1C' : '#F2ECE6' }}>
+              <span className="num grid h-10 w-10 place-items-center rounded-full text-xs font-semibold" style={{ background: hex, color: i < 5 ? '#141312' : '#F2ECE6' }}>
                 {i + 1}
               </span>
             </button>

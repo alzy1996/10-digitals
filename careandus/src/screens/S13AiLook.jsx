@@ -49,7 +49,7 @@ export default function S13AiLook() {
         if (cut) {
           g.setLineDash([]);
           g.lineWidth = Math.max(3, rd.width / 220);
-          g.strokeStyle = 'rgba(251,248,244,.95)';
+          g.strokeStyle = 'rgba(250,249,247,.95)';
           g.stroke(new Path2D(silhouettePath(cut, rd).outline));
         }
         const fringe = catalog.fringes.find((f) => f.id === session.look.fringeId);

@@ -141,13 +141,13 @@ export default function S23Reports() {
       </div>
 
       <div className="overflow-x-auto">
-        <article ref={nodeRef} className="mx-auto w-[794px] bg-white p-10 text-[#1D1A1C]" style={{ fontFamily: '"IBM Plex Sans Arabic", system-ui, sans-serif' }}>
-          <header className="flex items-end justify-between border-b border-[#B76E62] pb-3">
+        <article ref={nodeRef} className="mx-auto w-[794px] bg-white p-10 text-[#141312]" style={{ fontFamily: '"Readex Pro", system-ui, sans-serif' }}>
+          <header className="flex items-end justify-between border-b border-[#A9824F] pb-3">
             <div>
-              <div className="text-[13px] uppercase tracking-[0.12em] text-[#6B6166]">{t('reports.daily')}</div>
-              <div className="text-[26px]" style={{ fontFamily: 'Amiri, Fraunces, serif' }}>{name({ en: app.salon?.name, ar: app.salon?.nameAr })}</div>
+              <div className="text-[13px] uppercase tracking-[0.12em] text-[#57504C]">{t('reports.daily')}</div>
+              <div className="text-[26px]" style={{ fontFamily: "'Readex Pro', sans-serif" }}>{name({ en: app.salon?.name, ar: app.salon?.nameAr })}</div>
             </div>
-            <div className="num text-end text-[14px] text-[#6B6166]">
+            <div className="num text-end text-[14px] text-[#57504C]">
               <div>{day} · Asia/Muscat</div>
               <div>00:00–24:00</div>
               {includeDemo ? <div>{t('reports.withDemo')}</div> : null}
@@ -164,8 +164,8 @@ export default function S23Reports() {
               [t('kpi.addOns'), k.addOns],
               [t('kpi.rating'), k.avgRating ? k.avgRating.toFixed(1) : '—'],
             ].map(([label, v]) => (
-              <div key={label} className="rounded-[12px] border border-[#E3D9CF] p-3">
-                <div className="text-[12px] text-[#6B6166]">{label}</div>
+              <div key={label} className="rounded-[12px] border border-[#E6D9C8] p-3">
+                <div className="text-[12px] text-[#57504C]">{label}</div>
                 <div className="num text-[22px] font-semibold">{v}</div>
               </div>
             ))}
@@ -173,7 +173,7 @@ export default function S23Reports() {
           <Section title={t('dash.stylists')}>
             <table className="mt-1 w-full text-[13px]">
               <thead>
-                <tr className="text-[#6B6166]">
+                <tr className="text-[#57504C]">
                   <th className="py-1 text-start font-medium">{t('dash.stylist')}</th>
                   <th className="py-1 text-end font-medium">{t('kpi.consultations')}</th>
                   <th className="py-1 text-end font-medium">{t('kpi.approvals')}</th>
@@ -183,7 +183,7 @@ export default function S23Reports() {
               </thead>
               <tbody className="num">
                 {k.stylists.map((s) => (
-                  <tr key={s.uid} className="border-t border-[#E3D9CF]">
+                  <tr key={s.uid} className="border-t border-[#E6D9C8]">
                     <td className="py-1.5">{s.name}</td>
                     <td className="py-1.5 text-end">{s.consultations}</td>
                     <td className="py-1.5 text-end">{s.approvals}</td>
@@ -193,7 +193,7 @@ export default function S23Reports() {
                 ))}
                 {!k.stylists.length ? (
                   <tr>
-                    <td className="py-2 text-[#6B6166]" colSpan={5}>{t('dash.noData')}</td>
+                    <td className="py-2 text-[#57504C]" colSpan={5}>{t('dash.noData')}</td>
                   </tr>
                 ) : null}
               </tbody>
@@ -204,10 +204,10 @@ export default function S23Reports() {
               <BarChart width={330} rows={k.topLooks.map(([key, v]) => { const [c, s] = key.split('~'); return { label: `${cutName(c)} · ${shadeName(s)}`, value: v }; })} label={t('dash.topLooks')} />
             </Section>
             <Section title={t('reports.topShades')}>
-              <BarChart width={330} color="#B76E62" rows={k.topShades.map(([id, v]) => ({ label: shadeName(id), value: v }))} label={t('reports.topShades')} />
+              <BarChart width={330} color="#A9824F" rows={k.topShades.map(([id, v]) => ({ label: shadeName(id), value: v }))} label={t('reports.topShades')} />
             </Section>
           </div>
-          <footer className="mt-6 border-t border-[#E3D9CF] pt-2 text-[11px] text-[#6B6166]">{t('reports.footer')}</footer>
+          <footer className="mt-6 border-t border-[#E6D9C8] pt-2 text-[11px] text-[#57504C]">{t('reports.footer')}</footer>
         </article>
       </div>
 

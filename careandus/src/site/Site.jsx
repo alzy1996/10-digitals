@@ -1,12 +1,6 @@
 // The Care & Us website: what a visitor sees at "/" before anybody signs in.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import '@fontsource/league-spartan/latin-500.css';
-import '@fontsource/league-spartan/latin-600.css';
-import '@fontsource/readex-pro/latin-400.css';
-import '@fontsource/readex-pro/latin-600.css';
-import '@fontsource/readex-pro/arabic-400.css';
-import '@fontsource/readex-pro/arabic-600.css';
 import '@fontsource/playpen-sans-arabic/latin-400.css';
 import '@fontsource/playpen-sans-arabic/arabic-400.css';
 import './site.css';
@@ -33,7 +27,29 @@ const NAV = [
   ['how', 'about'],
   ['book', 'book'],
 ];
-const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+/** "about" is pinned while the next sheet slides over it, so its own position says nothing: it starts where the section before it ends. */
+const jump = (id) => {
+  const behavior = calm() ? 'auto' : 'smooth';
+  const el = document.getElementById(id);
+  if (id === 'about') window.scrollTo({ top: el.previousElementSibling.getBoundingClientRect().bottom + window.scrollY - document.querySelector('.cu-head').offsetHeight, behavior });
+  else el?.scrollIntoView({ behavior, block: 'start' });
+};
+/** The section in the middle of the screen (the last one, where two lie over each other). */
+const PLACES = ['top', 'book', 'about', 'how', 'looks'];
+function usePlace() {
+  const [place, setPlace] = useState('top');
+  useEffect(() => {
+    const seen = new Set();
+    const eye = new IntersectionObserver((list) => {
+      for (const e of list) seen[e.isIntersecting ? 'add' : 'delete'](e.target.id);
+      const now = PLACES.findLast((id) => seen.has(id));
+      if (now) setPlace(now);
+    }, { rootMargin: '-45% 0px -54% 0px' });
+    for (const id of PLACES) eye.observe(document.getElementById(id));
+    return () => eye.disconnect();
+  }, []);
+  return place;
+}
 
 export default function Site() {
   const { t, isAr, toggle } = useT();
@@ -44,6 +60,8 @@ export default function Site() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const page = useRef(null);
+  const place = usePlace();
+  const here = { top: 'home', book: 'book', about: 'how', how: 'how', looks: service }[place];
   const tone = useCallback((dark) => page.current?.toggleAttribute('data-dark', dark), []);
 
   useEffect(() => {
@@ -90,7 +108,7 @@ export default function Site() {
         </a>
         <nav id="cu-nav" className="cu-nav" aria-label={t('site.nav')}>
           {NAV.map((n) => (
-            <button key={n[0]} type="button" className={n[0] === 'home' ? 'is-on' : ''} onClick={() => go(n)}>
+            <button key={n[0]} type="button" className={n[0] === here ? 'is-on' : ''} aria-current={n[0] === here ? 'true' : undefined} onClick={() => go(n)}>
               {t(`site.nav_${n[0]}`)}
             </button>
           ))}

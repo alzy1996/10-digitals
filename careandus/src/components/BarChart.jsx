@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 /** `width` is the maximum; on phones the chart shrinks to its container. */
-export default function BarChart({ rows, width: maxWidth = 520, rowH = 30, color = '#5B2A4D', label }) {
+export default function BarChart({ rows, width: maxWidth = 520, rowH = 30, color = '#141312', label }) {
   const ref = useRef(null);
   const [width, setWidth] = useState(maxWidth);
   useEffect(() => {
@@ -16,7 +16,7 @@ export default function BarChart({ rows, width: maxWidth = 520, rowH = 30, color
     const c = ref.current;
     if (!c) return;
     const dpr = 2;
-    const font = '13px "IBM Plex Sans Arabic", system-ui, sans-serif';
+    const font = '13px "Readex Pro", system-ui, sans-serif';
     const ctx = c.getContext('2d');
     ctx.font = font;
     // names that do not fit next to the bars get their own line above them
@@ -41,14 +41,14 @@ export default function BarChart({ rows, width: maxWidth = 520, rowH = 30, color
       const y = i * step + 4;
       const bar = y + nameH;
       const barW = ((width - labelW - 40) * r.value) / max;
-      ctx.fillStyle = '#6B6166';
+      ctx.fillStyle = '#57504C';
       let text = r.label;
       while (text.length > 4 && ctx.measureText(text).width > (above ? width : labelW - 10)) text = `${text.slice(0, -2).trimEnd()}…`;
       ctx.fillText(text, rtl ? width : 0, above ? y + nameH / 2 + 2 : bar + rowH / 2 - 2);
       ctx.fillStyle = color;
       const x = rtl ? width - labelW - barW : labelW;
       ctx.fillRect(x, bar + 6, barW, rowH - 16);
-      ctx.fillStyle = '#1D1A1C';
+      ctx.fillStyle = '#141312';
       ctx.fillText(String(r.value), rtl ? x - 6 : x + barW + 6, bar + rowH / 2 - 2);
     });
   }, [rows, width, rowH, color]);

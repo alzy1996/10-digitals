@@ -852,7 +852,7 @@ html[lang='ar'] .cu-hero h1 {
 }
 .cu-cut.is-hair {
   --wide: calc(var(--k) * 101);
-  --yl: 80%;
+  --yl: calc(5% + var(--wide) * 0.84 * var(--near, 1)); /* below the tips of the hair, above the shoulder */
   --yr: 66%;
 }
 .cu-cut.is-beard {
@@ -1693,6 +1693,7 @@ html[lang='ar'] .cu-hero h1 {
     transition: left 0.9s var(--slide), right 0.9s var(--slide);
   }
   .is-quick .cu-cut {
+    --near: 1.26;
     inset-inline: calc(var(--u) * -48) calc(var(--edge) + var(--u) * 722);
   }
   .cu-cut img {

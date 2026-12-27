@@ -2,7 +2,9 @@
 // Used by the chair flow (staff) and by Try at home (customer). Photos and frames stay in memory only:
 // nothing here writes to Firestore; the parent decides what to do with the finished design.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Front from '../../components/Front.jsx';
 import Icon from '../../components/Icon.jsx';
+import Logo from '../../components/Logo.jsx';
 import Button from '../../components/Button.jsx';
 import Slider from '../../components/Slider.jsx';
 import Chip from '../../components/Chip.jsx';
@@ -303,11 +305,11 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
     analyzing: t('nails.st_analyzing'),
   }[status];
 
-  const glass = 'bg-black/55 backdrop-blur text-white';
+  const glass = view === 'start' ? 'bg-cream/80 text-stage' : 'bg-stage/55 backdrop-blur text-white';
   const iconBtn = `press grid h-12 w-12 shrink-0 place-items-center rounded-full ${glass}`;
 
   return (
-    <div className="fixed inset-0 z-10 overflow-hidden bg-black text-white" data-testid="nails-studio">
+    <div className="fixed inset-0 z-10 overflow-hidden bg-stage text-white" data-testid="nails-studio">
       {/* never display:none: iOS then stops delivering camera frames */}
       <video ref={cam.videoRef} className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0" playsInline muted aria-hidden="true" />
       <div
@@ -336,7 +338,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
           <Icon name="back" className="rtl:-scale-x-100" />
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <p className="truncate font-display text-[18px] drop-shadow">{title}</p>
+          {view === 'start' ? <Logo className="text-stage" /> : <p className="truncate font-display text-[18px] drop-shadow">{title}</p>}
         </div>
         {view === 'live' && cam.torch.supported ? (
           <button type="button" onClick={cam.toggleTorch} className={`${iconBtn} ${cam.torch.on ? 'text-amber-300' : ''}`} aria-label={t('nails.torch')} aria-pressed={cam.torch.on}>
@@ -383,7 +385,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
       ) : null}
       {calibrating ? (
         <div className="pointer-events-none absolute inset-x-0 top-[76px] z-20 flex justify-center px-6">
-          <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-bold text-black">
+          <span className="flex items-center gap-2 rounded-full bg-cream px-4 py-2 text-[14px] font-bold text-stage">
             <Icon name="drop" size={18} />
             {t('nails.calib_tap')}
           </span>
@@ -406,7 +408,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
             onPointerDown={() => setHoldOriginal(true)}
             onPointerUp={() => setHoldOriginal(false)}
             onPointerLeave={() => setHoldOriginal(false)}
-            className={`${iconBtn} ${holdOriginal ? '!bg-white !text-black' : ''}`}
+            className={`${iconBtn} ${holdOriginal ? '!bg-cream !text-stage' : ''}`}
             aria-label={t('nails.hold_original')}
           >
             <Icon name="eye" size={22} />
@@ -426,77 +428,71 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
 
       {/* start screen */}
       {view === 'start' ? (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center overflow-y-auto px-5 pb-10 pt-24">
-          <div className="relative w-full max-w-md text-center">
-            <p className="eyebrow !text-white/70">{t('nails.virtual_try_on')}</p>
-            <h1 className="mt-2 font-display text-[40px] leading-[1.05]">{t('nails.studio_title')}</h1>
-            <p className="mx-auto mt-3 max-w-sm text-[15px] text-white/70">{t('nails.studio_sub')}</p>
-
-            {engineState === 'nogl' ? <DarkError text={t('nails.err_webgl')} /> : null}
-            {engineState === 'error' ? <DarkError text={t('nails.err_ai_load')} /> : null}
-            {cam.state === 'denied' ? <DarkError text={t('nails.err_camera_denied')} /> : null}
-            {cam.state === 'unsupported' || cam.state === 'error' ? <DarkError text={t('nails.err_camera')} /> : null}
-            {inApp ? (
-              <div className="mt-5 rounded-card border border-white/25 bg-white/10 p-4 text-start text-[14px]">
-                <p className="font-bold">{t('nails.inapp_title')}</p>
-                <p className="mt-1 text-white/75">{t('nails.inapp_text')}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(window.location.href);
-                    toast(t('nails.link_copied'));
-                  }}
-                  className="press mt-3 inline-flex min-h-tap items-center gap-2 rounded-full bg-white/15 px-4 text-[14px]"
-                >
-                  <Icon name="share" size={18} />
-                  {t('nails.copy_link')}
-                </button>
-              </div>
-            ) : null}
-
-            <div className="mt-7 flex flex-col gap-3">
+        <Front look="polish" className="is-fixed" eyebrow={t('nails.virtual_try_on')} title={t('nails.studio_title')} lead={t('nails.studio_sub')}>
+          {engineState === 'nogl' ? <StartError text={t('nails.err_webgl')} /> : null}
+          {engineState === 'error' ? <StartError text={t('nails.err_ai_load')} /> : null}
+          {cam.state === 'denied' ? <StartError text={t('nails.err_camera_denied')} /> : null}
+          {cam.state === 'unsupported' || cam.state === 'error' ? <StartError text={t('nails.err_camera')} /> : null}
+          {inApp ? (
+            <div className="rounded-card border border-line bg-surface p-4 text-start text-[14px]">
+              <p className="font-bold">{t('nails.inapp_title')}</p>
+              <p className="mt-1 text-ink2">{t('nails.inapp_text')}</p>
               <button
                 type="button"
-                className="press flex h-16 w-full items-center justify-center gap-2 rounded-control bg-white text-[17px] font-semibold text-black disabled:opacity-50"
-                onClick={goLive}
-                disabled={engineState !== 'ready' || !cameraSupported()}
+                onClick={() => {
+                  navigator.clipboard?.writeText(window.location.href);
+                  toast(t('nails.link_copied'));
+                }}
+                className="press mt-3 inline-flex min-h-tap items-center gap-2 rounded-full bg-surface2 px-4 text-[14px]"
               >
-                {engineState === 'loading' || engineState === 'init' ? <Spinner size={20} /> : <Icon name="camera" />}
-                {engineState === 'loading' || engineState === 'init' ? t('nails.loading_ai_first') : t('nails.start_live')}
-              </button>
-              <button
-                type="button"
-                className="press flex h-16 w-full items-center justify-center gap-2 rounded-control bg-white/15 text-[17px] font-semibold text-white disabled:opacity-50"
-                onClick={() => fileRef.current?.click()}
-                disabled={engineState !== 'ready'}
-                data-testid="nails-upload"
-              >
-                <Icon name="upload" />
-                {t('nails.upload_photo')}
+                <Icon name="share" size={18} />
+                {t('nails.copy_link')}
               </button>
             </div>
-            <ul className="mt-7 grid grid-cols-2 gap-2 text-start text-[13px] text-white/75">
-              {['tip_back', 'tip_light', 'tip_flat', 'tip_close'].map((k) => (
-                <li key={k} className="rounded-card border border-white/10 bg-white/5 p-3">
-                  {t(`nails.${k}`)}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-5 flex items-center justify-center gap-1 text-[12px] text-white/55">
-              <Icon name="lock" size={14} />
-              {t('nails.privacy_on_device')}
-            </p>
-            <button type="button" onClick={() => setSheet('catalog')} className="press mt-3 min-h-tap text-[14px] font-semibold text-white/75 underline underline-offset-4">
-              {t('nails.browse_catalog')}
+          ) : null}
+
+          <div className="grid gap-3">
+            <button
+              type="button"
+              className="press flex h-16 w-full items-center justify-center gap-2 rounded-control bg-plum text-[17px] font-semibold text-onplum disabled:opacity-50"
+              onClick={goLive}
+              disabled={engineState !== 'ready' || !cameraSupported()}
+            >
+              {engineState === 'loading' || engineState === 'init' ? <Spinner size={20} /> : <Icon name="camera" />}
+              {engineState === 'loading' || engineState === 'init' ? t('nails.loading_ai_first') : t('nails.start_live')}
+            </button>
+            <button
+              type="button"
+              className="press flex h-16 w-full items-center justify-center gap-2 rounded-control border border-line bg-surface text-[17px] font-semibold text-ink disabled:opacity-50"
+              onClick={() => fileRef.current?.click()}
+              disabled={engineState !== 'ready'}
+              data-testid="nails-upload"
+            >
+              <Icon name="upload" />
+              {t('nails.upload_photo')}
             </button>
           </div>
-        </div>
+          <ul className="front-tips">
+            {['tip_back', 'tip_light', 'tip_flat', 'tip_close'].map((k) => (
+              <li key={k}>
+                {t(`nails.${k}`)}
+              </li>
+            ))}
+          </ul>
+          <p className="front-promise">
+            <Icon name="lock" size={14} />
+            {t('nails.privacy_on_device')}
+          </p>
+          <button type="button" onClick={() => setSheet('catalog')} className="press min-h-tap justify-self-start text-[14px] font-semibold underline underline-offset-4">
+            {t('nails.browse_catalog')}
+          </button>
+        </Front>
       ) : null}
 
       {/* bottom panel */}
       {view !== 'start' && !fineTune ? (
         <div ref={panelRef} className="absolute inset-x-0 bottom-0 z-20">
-          <div className="mx-auto max-w-3xl rounded-t-card bg-black/70 px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-3 backdrop-blur tablet:mb-3 tablet:rounded-card">
+          <div className="mx-auto max-w-3xl rounded-t-card bg-stage/80 px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-3 backdrop-blur tablet:mb-3 tablet:rounded-card">
             {substitute ? (
               <div className="mb-2 flex items-center gap-2 rounded-card bg-white/10 p-2 text-[13px] ltr:pl-3 rtl:pr-3">
                 <span className="min-w-0 flex-1">
@@ -508,7 +504,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
                     pickShade(substitute.to);
                     setSubstitute(null);
                   }}
-                  className="press min-h-tap rounded-full bg-white px-4 text-[13px] font-bold text-black"
+                  className="press min-h-tap rounded-full bg-cream px-4 text-[13px] font-bold text-stage"
                 >
                   {t('nails.try')}
                 </button>
@@ -530,7 +526,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
                     role="tab"
                     aria-selected={tab === tb.key}
                     onClick={() => setTab(tb.key)}
-                    className={`flex h-12 min-w-[48px] items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-bold ${tab === tb.key ? 'bg-white text-black' : 'bg-white/10 text-white/80'}`}
+                    className={`flex h-12 min-w-[48px] items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-bold ${tab === tb.key ? 'bg-cream text-stage' : 'bg-white/10 text-white/80'}`}
                     aria-label={t(`nails.tab_${tb.key}`)}
                   >
                     <Icon name={tb.icon} size={18} />
@@ -567,7 +563,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
               <button
                 type="button"
                 onClick={view === 'live' ? freeze : goLive}
-                className="press relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-white text-black"
+                className="press relative flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-cream text-stage"
                 aria-label={view === 'live' ? t('nails.freeze') : t('nails.back_to_live')}
               >
                 <Icon name="camera" size={28} />
@@ -709,7 +705,7 @@ export default function Studio({ catalog, title, onBack, primary, initialDesign,
 function DockButton({ icon, label, onClick, accent = false, primary = false, badge = null, testId }) {
   return (
     <button type="button" onClick={onClick} data-testid={testId} className="press relative flex min-w-[56px] max-w-[84px] flex-col items-center gap-1 rounded-card px-1 py-1 text-[11px] font-bold text-white/85">
-      <span className={`flex h-12 w-12 items-center justify-center rounded-full ${primary ? 'bg-plum text-onplum' : accent ? 'bg-white text-black' : 'bg-white/10'}`}>
+      <span className={`flex h-12 w-12 items-center justify-center rounded-full ${primary ? 'bg-plum text-onplum' : accent ? 'bg-cream text-stage' : 'bg-white/10'}`}>
         <Icon name={icon} size={22} />
       </span>
       <span className="line-clamp-2 text-center leading-tight">{label}</span>
@@ -718,10 +714,10 @@ function DockButton({ icon, label, onClick, accent = false, primary = false, bad
   );
 }
 
-function DarkError({ text }) {
+function StartError({ text }) {
   return (
-    <div role="alert" className="mt-5 flex items-start gap-3 rounded-card border border-[#FF8A80] bg-[#FF8A80]/15 p-4 text-start text-[14px]">
-      <Icon name="alert" className="mt-0.5 text-[#FF8A80]" size={20} />
+    <div role="alert" className="flex items-start gap-3 rounded-card border border-risk bg-surface p-4 text-start text-[14px] text-ink">
+      <Icon name="alert" className="mt-0.5 text-risk" size={20} />
       <span>{text}</span>
     </div>
   );

@@ -51,7 +51,7 @@ export default function Ring({ value, size = 72, label, className, lang }) {
       <span
         dir="ltr"
         className="num relative font-semibold leading-none text-ink"
-        style={{ fontSize, fontFamily: "Fraunces, 'IBM Plex Sans Arabic', serif" }}
+        style={{ fontSize, fontFamily: "'League Spartan', 'Readex Pro', sans-serif" }}
       >
         {text}
       </span>

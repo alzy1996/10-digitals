@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import TopBar from '../../components/TopBar.jsx';
+import Front from '../../components/Front.jsx';
 import Button from '../../components/Button.jsx';
 import Icon from '../../components/Icon.jsx';
 import { ErrorBox, Steps } from '../../components/States.jsx';
@@ -15,7 +16,6 @@ import { createLookCode } from '../../services/lookCodes.js';
 import { normalizeOmanPhone } from '../../reports/csv.js';
 import { whatsappLink } from '../../reports/agreementCardPdf.js';
 import { designSummary, DEFAULT_DESIGN, withBase } from '../../ai/nails/index.js';
-import { APP } from '../../config/app.js';
 import Studio from './Studio.jsx';
 import DesignCard from './DesignCard.jsx';
 import { buildShades } from './lib.js';
@@ -174,30 +174,21 @@ export default function NailHome() {
     );
   }
 
+  if (offersNails) {
+    return (
+      <Front look="nails" bar={<TopBar clear onBack={() => navigate(`/t/${salonId}`)} />} eyebrow={t('home.welcomeTo')} title={salonName} lead={t('nails.home_lead')}>
+        <Button icon="camera" busy={busy === 'start'} onClick={start} data-testid="nails-home-start">{t('nails.home_start')}</Button>
+        <p className="front-promise"><Icon name="lock" size={20} className="mt-0.5" />{t('nails.home_promise')}</p>
+      </Front>
+    );
+  }
+
   return (
     <main className="screen mx-auto flex min-h-dvh max-w-[640px] flex-col">
       <TopBar back={Boolean(salon)} onBack={() => navigate(`/t/${salonId}`)} />
       {salon === undefined ? <Steps items={[{ key: 'l', label: t('common.loading'), state: 'doing' }]} /> : null}
       {salon === null ? <ErrorBox title={t('home.salonMissing')} body={t('home.salonMissingBody')} /> : null}
       {salon && !offersNails ? <ErrorBox title={t('nails.home_off')} /> : null}
-      {offersNails ? (
-        <>
-          <section className="flex flex-1 flex-col justify-center py-8">
-            <p className="eyebrow">{t('home.welcomeTo')}</p>
-            <h1 className="mt-2 font-display text-[40px] leading-[1.05] text-plum">{salonName}</h1>
-            <p className="mt-6 max-w-[34ch] text-lg">{t('nails.home_lead')}</p>
-            <div className="card mt-6 flex items-start gap-3 p-4">
-              <Icon name="lock" className="mt-0.5 text-clay" />
-              <div>
-                <div className="font-semibold">{t('home.promise')}</div>
-                <p className="mt-1 text-sm text-ink2">{t('nails.home_promise')}</p>
-              </div>
-            </div>
-          </section>
-          <Button icon="camera" busy={busy === 'start'} onClick={start} data-testid="nails-home-start">{t('nails.home_start')}</Button>
-          <p className="mt-4 text-center text-xs text-ink2">{t('splash.footer', { studio: APP.studio })}</p>
-        </>
-      ) : null}
     </main>
   );
 }

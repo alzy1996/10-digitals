@@ -55,7 +55,7 @@ build sandbox, it says so.
 | MI-GAN (Quick shorten) | Code MIT; the repo's `LICENSE-WEIGHTS` file is the MIT text (checked on GitHub). ONNX from the official link in the MI-GAN README (`huggingface.co/andraniksargsyan/migan`). **File size not verified** (Hugging Face is blocked in the sandbox); it loads only when Quick shorten is used. Offline or on failure the on-device classic fill runs instead. |
 | FairFace age (Option A) | **Not enabled.** Hugging Face was not reachable from the sandbox, so the license (believed Apache 2.0 on the model card, FairFace dataset CC BY 4.0) could not be confirmed. Code is complete in `src/ai/models/age.js`. To enable: open the model page, confirm commercial use is allowed, set `FEATURES.ageModel = true`. |
 | FLUX.2 [klein] 4B | Apache 2.0 per the PRD; the Worker uses only `@cf/black-forest-labs/flux-2-klein-4b`. The model page could not be opened from the sandbox; the multipart input format (`input_image_0..3`, each < 512 px, steps fixed at 4) was confirmed from Cloudflare's changelog via search. |
-| Fonts | IBM Plex Sans Arabic, Fraunces, Amiri: SIL OFL, bundled with `@fontsource` (work offline) |
+| Fonts | Readex Pro, League Spartan (and Playpen Sans Arabic on the website): SIL OFL, bundled with `@fontsource` (work offline) |
 
 ### Model sizes (first load)
 

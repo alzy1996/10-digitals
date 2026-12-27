@@ -33,7 +33,7 @@ export default function LevelLadder({ now, session1, final, swatches, height = 3
         ))}
         <rect x="6" y="0" width={width - 12} height={height} fill="none" stroke="var(--line)" rx="6" />
         {levels.map((l) => (
-          <text key={l.level} x={width / 2} y={y(l.level) + 4} textAnchor="middle" fontSize="10" fill={l.level >= 7 ? '#1D1A1C' : '#F2ECE6'} className="num">
+          <text key={l.level} x={width / 2} y={y(l.level) + 4} textAnchor="middle" fontSize="10" fill={l.level >= 7 ? '#141312' : '#F2ECE6'} className="num">
             {l.level}
           </text>
         ))}

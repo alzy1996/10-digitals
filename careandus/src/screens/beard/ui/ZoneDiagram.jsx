@@ -21,7 +21,7 @@ export const ZONE_DIAGRAM_SCREEN_PALETTE = Object.freeze({
 export const ZONE_DIAGRAM_PRINT_PALETTE = Object.freeze({
   keep: '#2E7D53',
   cut: '#A8331F',
-  brass: '#5B2A4D',
+  brass: '#141312',
   text: '#16171A',
   text2: '#5E5A53',
 });
@@ -131,7 +131,7 @@ export default function ZoneDiagram({
       role="img"
       aria-labelledby={`${uid}-t ${uid}-d`}
       className={cx(size ? undefined : 'h-auto w-full', className)}
-      fontFamily="'IBM Plex Sans Arabic', system-ui, sans-serif"
+      fontFamily="'Readex Pro', system-ui, sans-serif"
       direction="ltr"
     >
       <title id={`${uid}-t`}>{heading}</title>

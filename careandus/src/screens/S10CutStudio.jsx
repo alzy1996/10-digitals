@@ -125,7 +125,7 @@ export default function S10CutStudio() {
             <canvas ref={fringeRef} className={`pointer-events-none absolute inset-0 h-full w-full ${dressed ? 'hidden' : ''}`} aria-hidden />
             {sil && !dressed ? (
               <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-                <path d={sil.outline} fill="none" stroke="rgba(251,248,244,.92)" strokeWidth={Math.max(1.5, W / 360)} strokeDasharray={`${W / 70} ${W / 110}`} />
+                <path d={sil.outline} fill="none" stroke="rgba(250,249,247,.92)" strokeWidth={Math.max(1.5, W / 360)} strokeDasharray={`${W / 70} ${W / 110}`} />
                 {sil.layers ? <path d={sil.layers} fill="none" stroke="var(--clay)" strokeWidth={Math.max(1, W / 500)} /> : null}
               </svg>
             ) : null}

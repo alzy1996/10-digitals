@@ -27,7 +27,7 @@ function drawOutline(cut, rd) {
     ctx.scale(k, k);
     ctx.setLineDash([10 / k, 7 / k]);
     ctx.lineWidth = 2.2 / k;
-    ctx.strokeStyle = 'rgba(251,248,244,0.92)';
+    ctx.strokeStyle = 'rgba(250,249,247,0.92)';
     ctx.stroke(new Path2D(outline));
     ctx.strokeStyle = 'rgba(183,110,98,0.95)';
     ctx.lineWidth = 1.4 / k;

@@ -258,24 +258,24 @@ export default function S04Capture() {
       ) : null}
 
       <section className={phase === 'camera' ? '' : 'hidden'}>
-        <div className="relative mx-auto max-w-[640px] overflow-hidden rounded-card bg-black" style={{ animation: flash ? `${flash % 2 ? 'flash-edge' : 'flash-edge-b'} 420ms ease-out` : undefined }}>
+        <div className="relative mx-auto max-w-[640px] overflow-hidden rounded-card bg-stage" style={{ animation: flash ? `${flash % 2 ? 'flash-edge' : 'flash-edge-b'} 420ms ease-out` : undefined }}>
           <video ref={videoRef} playsInline muted className="hidden" />
           <canvas ref={viewRef} className="block h-auto w-full" style={{ transform: mirror && facing === 'user' ? 'scaleX(-1)' : 'none' }} aria-label={t('capture.preview')} />
           <svg viewBox="0 0 100 133" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-            {shot === 'front' ? <ellipse cx="50" cy="52" rx="19" ry="26" fill="none" stroke="#FBF8F4" strokeWidth="0.5" strokeDasharray="2 1.5" opacity="0.85" /> : null}
-            {shot === 'left' || shot === 'right' ? <ellipse cx="50" cy="52" rx="15" ry="26" fill="none" stroke="#FBF8F4" strokeWidth="0.5" strokeDasharray="2 1.5" opacity="0.85" /> : null}
-            <path d="M12 128 C 22 100, 38 96, 50 96 C 62 96, 78 100, 88 128" fill="none" stroke="#FBF8F4" strokeWidth="0.5" strokeDasharray="2 1.5" opacity="0.7" />
+            {shot === 'front' ? <ellipse cx="50" cy="52" rx="19" ry="26" fill="none" stroke="#FAF9F7" strokeWidth="0.5" strokeDasharray="2 1.5" opacity="0.85" /> : null}
+            {shot === 'left' || shot === 'right' ? <ellipse cx="50" cy="52" rx="15" ry="26" fill="none" stroke="#FAF9F7" strokeWidth="0.5" strokeDasharray="2 1.5" opacity="0.85" /> : null}
+            <path d="M12 128 C 22 100, 38 96, 50 96 C 62 96, 78 100, 88 128" fill="none" stroke="#FAF9F7" strokeWidth="0.5" strokeDasharray="2 1.5" opacity="0.7" />
           </svg>
           <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
             <ShotDots shots={shots} current={shot} done={done} />
-            <span className="rounded-full bg-black/55 px-3 py-1 text-sm font-semibold text-white">{t(`shot.${shot || 'front'}`)}</span>
+            <span className="rounded-full bg-stage/55 px-3 py-1 text-sm font-semibold text-white">{t(`shot.${shot || 'front'}`)}</span>
           </div>
           <div className="absolute inset-x-0 bottom-0 p-3">
-            <div className="rounded-control bg-black/60 px-4 py-3 text-center text-[17px] font-semibold text-white" aria-live="polite">
+            <div className="rounded-control bg-stage/60 px-4 py-3 text-center text-[17px] font-semibold text-white" aria-live="polite">
               {live.hint ? t(live.hint) : t('capture.hold')}
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
-              <div className="h-full bg-white transition-[width] duration-100" style={{ width: `${Math.round((live.progress || 0) * 100)}%` }} />
+              <div className="h-full bg-cream transition-[width] duration-100" style={{ width: `${Math.round((live.progress || 0) * 100)}%` }} />
             </div>
           </div>
         </div>

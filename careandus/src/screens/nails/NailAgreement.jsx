@@ -119,21 +119,21 @@ export default function NailAgreement() {
     <main className="screen mx-auto max-w-[720px]">
       <TopBar title={t('nails.agreement_title')} onBack={() => navigate('/nails')} />
 
-      <article ref={cardRef} className="mx-auto max-w-[560px] rounded-card border border-line bg-[#FBF8F4] p-6 text-[#1D1A1C]" style={{ fontFamily: '"IBM Plex Sans Arabic", system-ui, sans-serif' }} data-testid="nails-agreement-card">
+      <article ref={cardRef} className="mx-auto max-w-[560px] rounded-card border border-line bg-[#FAF9F7] p-6 text-[#141312]" style={{ fontFamily: '"Readex Pro", system-ui, sans-serif' }} data-testid="nails-agreement-card">
         <header className="flex items-start justify-between gap-4">
           <div>
-            <div className="text-[13px] uppercase tracking-[0.12em] text-[#6B6166]">{app.salon?.name}</div>
-            <div className="text-[15px] text-[#6B6166]" dir="rtl">{app.salon?.nameAr}</div>
+            <div className="text-[13px] uppercase tracking-[0.12em] text-[#57504C]">{app.salon?.name}</div>
+            <div className="text-[15px] text-[#57504C]" dir="rtl">{app.salon?.nameAr}</div>
           </div>
-          <div className="text-end text-[13px] text-[#6B6166]">
+          <div className="text-end text-[13px] text-[#57504C]">
             <div className="num">{formatDateTime(now, lang)}</div>
             <div>{t('agreement.stylist')}: {stylistName}</div>
             <div>{t('agreement.client')}: {clientName}</div>
           </div>
         </header>
-        <h2 className="mt-4 text-[30px] leading-none" style={{ fontFamily: 'Amiri, Fraunces, serif' }}>
+        <h2 className="mt-4 text-[30px] leading-none" style={{ fontFamily: "'Readex Pro', sans-serif" }}>
           <span dir="rtl" lang="ar">{translate('ar', 'nails.agreement_title')}</span>
-          <span className="block text-[20px]" style={{ fontFamily: 'Fraunces, serif' }} lang="en">{translate('en', 'nails.agreement_title')}</span>
+          <span className="block text-[20px]" style={{ fontFamily: "'League Spartan', sans-serif" }} lang="en">{translate('en', 'nails.agreement_title')}</span>
         </h2>
         <hr className="rule-clay" />
         <div className="grid gap-4" style={{ gridTemplateColumns: withPhoto && shot ? '1fr auto' : '1fr' }}>
@@ -151,13 +151,13 @@ export default function NailAgreement() {
                   <span>{formatOmr(p.price, lang)}</span>
                 </li>
               ))}
-              <li className="num mt-1 flex justify-between border-t border-[#E3D9CF] pt-1 font-semibold">
+              <li className="num mt-1 flex justify-between border-t border-[#E6D9C8] pt-1 font-semibold">
                 <span>{t('agreement.total')}</span>
                 <span>{formatOmr(total, lang)}</span>
               </li>
             </ul>
           ) : (
-            <div className="mt-1 text-[14px] text-[#6B6166]">{t('agreement.noPrice')}</div>
+            <div className="mt-1 text-[14px] text-[#57504C]">{t('agreement.noPrice')}</div>
           )}
         </section>
         <hr className="rule-clay" />
@@ -180,7 +180,7 @@ export default function NailAgreement() {
             <div className="num mt-1">{approvals.stylistAt ? `${stylistName} · ${formatTime(approvals.stylistAt, lang)}` : '-'}</div>
           </div>
         </section>
-        <footer className="mt-5 text-[11px] leading-snug text-[#6B6166]">
+        <footer className="mt-5 text-[11px] leading-snug text-[#57504C]">
           <div dir="rtl" lang="ar">{translate('ar', 'nails.agreement_footer')}</div>
           <div dir="ltr" lang="en">{translate('en', 'nails.agreement_footer')}</div>
         </footer>

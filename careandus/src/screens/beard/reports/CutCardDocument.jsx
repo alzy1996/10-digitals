@@ -32,7 +32,7 @@ const PRINT = Object.freeze({
   ink: '#16171A',
   ink2: '#5E5A53',
   line: '#D9D2C6',
-  brass: '#5B2A4D',
+  brass: '#141312',
   keep: '#2E7D53',
   cut: '#A8331F',
   warn: '#9A6A12',
@@ -56,8 +56,8 @@ const SCREEN = Object.freeze({
   warnInk: 'var(--warn)',
 });
 
-const FONT_BODY = "'IBM Plex Sans Arabic', system-ui, sans-serif";
-const FONT_DISPLAY = { ar: "Amiri, Fraunces, serif", en: "Fraunces, Amiri, Georgia, serif" };
+const FONT_BODY = "'Readex Pro', system-ui, sans-serif";
+const FONT_DISPLAY = { ar: "'Readex Pro', sans-serif", en: "'League Spartan', 'Readex Pro', sans-serif" };
 const NUM = { fontVariantNumeric: 'tabular-nums' };
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Notes worth repeating in the compact share table (the others are shown elsewhere). */

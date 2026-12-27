@@ -11,7 +11,7 @@ import { DarkChip, Spinner } from '../screens/nails/ui.jsx';
 import hairstyles from '../data/hairstyles.json';
 
 const TECHNIQUES = ['global', 'balayage', 'ombre', 'babylights', 'money-piece', 'color-melt', 'shadow-root', 'peekaboo', 'chunky-highlights', 'split-dye'];
-const glass = 'bg-black/55 text-white backdrop-blur';
+const glass = 'bg-stage/55 text-white backdrop-blur';
 const round = `press grid h-12 w-12 shrink-0 place-items-center rounded-full ${glass}`;
 
 /**
@@ -126,7 +126,7 @@ export default function LiveMirror({ catalog, look = {}, swatchesById, tab: firs
   const groups = [...new Set(hairstyles.map((s) => s.group))];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label={t('live.title')} data-testid="live-hair">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-stage text-white" role="dialog" aria-modal="true" aria-label={t('live.title')} data-testid="live-hair">
       {/* never display:none: iOS then stops delivering camera frames */}
       <video ref={videoRef} className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0" playsInline muted aria-hidden="true" />
       <canvas
@@ -159,26 +159,26 @@ export default function LiveMirror({ catalog, look = {}, swatchesById, tab: firs
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 px-8 text-center">
           <Icon name="camera" size={34} />
           <p className="max-w-sm text-[16px]">{t(engine === 'error' ? 'error.webglBody' : cam.state === 'denied' ? 'live.denied' : 'live.error')}</p>
-          {engine === 'error' ? null : <button type="button" className="press min-h-btn2 rounded-control bg-white px-6 font-semibold text-black" onClick={() => start('user')}>{t('live.again')}</button>}
+          {engine === 'error' ? null : <button type="button" className="press min-h-btn2 rounded-control bg-cream px-6 font-semibold text-stage" onClick={() => start('user')}>{t('live.again')}</button>}
         </div>
       ) : null}
 
       {!waiting && !blocked && engine === 'ready' ? (
         <div className="absolute inset-x-0 bottom-0 z-20">
           <div className="mx-auto flex max-w-3xl items-end justify-between px-4 pb-3">
-            <button type="button" className={`press flex h-12 items-center gap-2 rounded-full px-4 text-[14px] font-semibold ${before ? 'bg-white text-black' : glass}`} onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerLeave={hold(false)} onPointerCancel={hold(false)} onContextMenu={(e) => e.preventDefault()}>
+            <button type="button" className={`press flex h-12 items-center gap-2 rounded-full px-4 text-[14px] font-semibold ${before ? 'bg-cream text-stage' : glass}`} onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerLeave={hold(false)} onPointerCancel={hold(false)} onContextMenu={(e) => e.preventDefault()}>
               <Icon name="eye" size={20} />{t('live.before')}
             </button>
             <button type="button" className={round} onClick={save} aria-label={t('live.save')}><Icon name="download" size={22} /></button>
           </div>
-          <div className="mx-auto max-w-3xl rounded-t-card bg-black/70 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur tablet:mb-3 tablet:rounded-card">
+          <div className="mx-auto max-w-3xl rounded-t-card bg-stage/80 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur tablet:mb-3 tablet:rounded-card">
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="min-w-0 truncate text-[15px] font-bold" aria-live="polite">
                 {tab === 'style' ? (style ? name(style.name) : t('live.own_style')) : shade ? name(shade.name) : t('live.own_color')}
               </p>
               <div className="flex shrink-0 gap-1" role="tablist">
                 {[['style', 'scissors'], ['color', 'drop']].map(([k, icon]) => (
-                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`press flex h-12 items-center gap-2 rounded-full px-4 text-[14px] font-bold ${tab === k ? 'bg-white text-black' : 'bg-white/10 text-white/80'}`}>
+                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`press flex h-12 items-center gap-2 rounded-full px-4 text-[14px] font-bold ${tab === k ? 'bg-cream text-stage' : 'bg-white/10 text-white/80'}`}>
                     <Icon name={icon} size={18} />{t(`live.tab_${k}`)}
                   </button>
                 ))}
@@ -214,7 +214,7 @@ export default function LiveMirror({ catalog, look = {}, swatchesById, tab: firs
             )}
 
             {onUse ? (
-              <button type="button" className="press mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-control bg-white text-[17px] font-semibold text-black disabled:opacity-40" onClick={use} disabled={!shadeId && !wear}>
+              <button type="button" className="press mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-control bg-cream text-[17px] font-semibold text-stage disabled:opacity-40" onClick={use} disabled={!shadeId && !wear}>
                 <Icon name="check" />{t('live.use')}
               </button>
             ) : null}

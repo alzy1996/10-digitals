@@ -16,7 +16,7 @@ export default function QrCode({ value, size = 220, label }) {
   return (
     <svg viewBox={`0 0 ${n + q * 2} ${n + q * 2}`} width={size} height={size} role="img" aria-label={label} shapeRendering="crispEdges">
       <rect width={n + q * 2} height={n + q * 2} fill="#FFFFFF" />
-      <path d={cells.map(([x, y]) => `M${x + q} ${y + q}h1v1h-1z`).join('')} fill="#1D1A1C" />
+      <path d={cells.map(([x, y]) => `M${x + q} ${y + q}h1v1h-1z`).join('')} fill="#141312" />
     </svg>
   );
 }

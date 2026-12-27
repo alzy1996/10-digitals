@@ -49,14 +49,14 @@ function OutlineTape({ cutNewY, withShoulder = true }) {
   // a simple head-and-shoulders outline with the clay tape at the new length (no photo)
   return (
     <svg viewBox="0 0 200 240" className="h-[180px] w-auto" aria-hidden>
-      <g fill="none" stroke="#1D1A1C" strokeWidth="1.2" opacity="0.75">
+      <g fill="none" stroke="#141312" strokeWidth="1.2" opacity="0.75">
         <ellipse cx="100" cy="78" rx="34" ry="44" />
         <path d="M66 70 C 60 120, 58 170, 62 200 M134 70 C 140 120, 142 170, 138 200" strokeDasharray="3 3" />
         {withShoulder ? <path d="M30 236 C 40 176, 70 160, 100 160 C 130 160, 160 176, 170 236" /> : null}
       </g>
-      <rect x="40" y={cutNewY - 5} width="120" height="10" rx="2" fill="#FBF8F4" stroke="#B76E62" />
+      <rect x="40" y={cutNewY - 5} width="120" height="10" rx="2" fill="#FAF9F7" stroke="#A9824F" />
       {Array.from({ length: 13 }).map((_, i) => (
-        <line key={i} x1={40 + i * 10} x2={40 + i * 10} y1={cutNewY - 5} y2={cutNewY - (i % 5 === 0 ? 0 : 2)} stroke="#B76E62" />
+        <line key={i} x1={40 + i * 10} x2={40 + i * 10} y1={cutNewY - 5} y2={cutNewY - (i % 5 === 0 ? 0 : 2)} stroke="#A9824F" />
       ))}
     </svg>
   );
@@ -220,21 +220,21 @@ export default function S14Agreement() {
     <main className="screen mx-auto max-w-[720px]">
       <TopBar title={t('agreement.title')} step={t('flow.step', { n: 7, total: 7 })} />
 
-      <article ref={cardRef} className="mx-auto max-w-[560px] rounded-card border border-line bg-[#FBF8F4] p-6 text-[#1D1A1C]" style={{ fontFamily: '"IBM Plex Sans Arabic", system-ui, sans-serif' }}>
+      <article ref={cardRef} className="mx-auto max-w-[560px] rounded-card border border-line bg-[#FAF9F7] p-6 text-[#141312]" style={{ fontFamily: '"Readex Pro", system-ui, sans-serif' }}>
         <header className="flex items-start justify-between gap-4">
           <div>
-            <div className="text-[13px] uppercase tracking-[0.12em] text-[#6B6166]">{app.salon?.name}</div>
-            <div className="text-[15px] text-[#6B6166]" dir="rtl">{app.salon?.nameAr}</div>
+            <div className="text-[13px] uppercase tracking-[0.12em] text-[#57504C]">{app.salon?.name}</div>
+            <div className="text-[15px] text-[#57504C]" dir="rtl">{app.salon?.nameAr}</div>
           </div>
-          <div className="text-end text-[13px] text-[#6B6166]">
+          <div className="text-end text-[13px] text-[#57504C]">
             <div className="num">{formatDateTime(now, lang)}</div>
             <div>{t('agreement.stylist')}: {stylistName}</div>
             <div>{t('agreement.client')}: {clientName}</div>
           </div>
         </header>
-        <h2 className="mt-4 text-[32px] leading-none" style={{ fontFamily: 'Amiri, Fraunces, serif' }}>
+        <h2 className="mt-4 text-[32px] leading-none" style={{ fontFamily: "'Readex Pro', sans-serif" }}>
           <span dir="rtl" lang="ar">بطاقة الاتفاق</span>
-          <span className="block text-[22px]" style={{ fontFamily: 'Fraunces, serif' }} lang="en">Agreement Card</span>
+          <span className="block text-[22px]" style={{ fontFamily: "'League Spartan', sans-serif" }} lang="en">Agreement Card</span>
         </h2>
         <hr className="rule-clay" />
 
@@ -248,7 +248,7 @@ export default function S14Agreement() {
                 {wetCm ? formatCm(wetCm, lang) : '—'}
               </span>
             </div>
-            <div className="num text-[14px] text-[#6B6166]">
+            <div className="num text-[14px] text-[#57504C]">
               {t('agreement.wetDry', { wet: formatCm(wetCm, lang), dry: formatCm(dryCm, lang), pct: shrinkPct })}
             </div>
             {currentCm && wetCm ? <div className="num mt-1 text-[14px]">{t('agreement.delta', { cm: formatCm(roundHalf(currentCm - wetCm), lang) })}</div> : null}
@@ -260,7 +260,7 @@ export default function S14Agreement() {
         <section className="grid grid-cols-2 gap-4">
           <div>
             <div className="eyebrow">{t('agreement.cut')}</div>
-            {cut ? <Both obj={cut.name} className="mt-1 font-semibold" /> : <div className="mt-1 text-[14px] text-[#6B6166]">{t('agreement.noCut')}</div>}
+            {cut ? <Both obj={cut.name} className="mt-1 font-semibold" /> : <div className="mt-1 text-[14px] text-[#57504C]">{t('agreement.noCut')}</div>}
             {fringe ? <Both obj={fringe.name} className="mt-2 text-[14px]" /> : null}
             {style ? <Both obj={style.name} className="mt-2 text-[14px]" /> : null}
           </div>
@@ -273,7 +273,7 @@ export default function S14Agreement() {
                 <div className="mt-1 text-[14px]">{name(technique?.name)} · {t(`finish.${look.finish || 'satin'}`)}</div>
               </>
             ) : (
-              <div className="mt-1 text-[14px] text-[#6B6166]">{t('agreement.noColor')}</div>
+              <div className="mt-1 text-[14px] text-[#57504C]">{t('agreement.noColor')}</div>
             )}
           </div>
         </section>
@@ -319,13 +319,13 @@ export default function S14Agreement() {
                   <span>{formatOmr(p.priceOmr, lang)}</span>
                 </li>
               ))}
-              <li className="num mt-1 flex justify-between border-t border-[#E3D9CF] pt-1 font-semibold">
+              <li className="num mt-1 flex justify-between border-t border-[#E6D9C8] pt-1 font-semibold">
                 <span>{t('agreement.total')}</span>
                 <span>{formatOmr(total, lang)}</span>
               </li>
             </ul>
           ) : (
-            <div className="mt-1 text-[14px] text-[#6B6166]">{t('agreement.noPrice')}</div>
+            <div className="mt-1 text-[14px] text-[#57504C]">{t('agreement.noPrice')}</div>
           )}
         </section>
         <hr className="rule-clay" />
@@ -348,7 +348,7 @@ export default function S14Agreement() {
             <div className="num mt-1">{approvals.stylistAt ? `${stylistName} · ${formatTime(approvals.stylistAt, lang)}` : '—'}</div>
           </div>
         </section>
-        <footer className="mt-5 text-[11px] leading-snug text-[#6B6166]">
+        <footer className="mt-5 text-[11px] leading-snug text-[#57504C]">
           <div dir="rtl" lang="ar">{translate('ar', 'agreement.footer')}</div>
           <div dir="ltr" lang="en">{translate('en', 'agreement.footer')}</div>
         </footer>

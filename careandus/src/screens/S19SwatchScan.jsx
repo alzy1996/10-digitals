@@ -173,10 +173,10 @@ export default function S19SwatchScan() {
                 {gains ? (
                   <svg viewBox={`0 0 ${grid.cols} ${grid.rows}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
                     {Array.from({ length: grid.cols - 1 }).map((_, i) => (
-                      <line key={`c${i}`} x1={i + 1} x2={i + 1} y1="0" y2={grid.rows} stroke="#FBF8F4" strokeWidth="0.015" />
+                      <line key={`c${i}`} x1={i + 1} x2={i + 1} y1="0" y2={grid.rows} stroke="#FAF9F7" strokeWidth="0.015" />
                     ))}
                     {Array.from({ length: grid.rows - 1 }).map((_, i) => (
-                      <line key={`r${i}`} y1={i + 1} y2={i + 1} x1="0" x2={grid.cols} stroke="#FBF8F4" strokeWidth="0.015" />
+                      <line key={`r${i}`} y1={i + 1} y2={i + 1} x1="0" x2={grid.cols} stroke="#FAF9F7" strokeWidth="0.015" />
                     ))}
                   </svg>
                 ) : null}

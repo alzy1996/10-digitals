@@ -12,11 +12,9 @@ export const RASTER_SCALE = 2;
 
 /** Fonts the documents use; loaded before mounting so canvas text (charts) uses them too. */
 const FONT_SPECS = [
-  '400 14px "IBM Plex Sans Arabic"',
-  '500 14px "IBM Plex Sans Arabic"',
-  '600 14px "IBM Plex Sans Arabic"',
-  '700 14px Amiri',
-  '600 14px Fraunces',
+  '400 14px "Readex Pro"',
+  '600 14px "Readex Pro"',
+  '600 14px "League Spartan"',
 ];
 const FONT_SAMPLE = 'لحية LIHYA 0123456789';
 const WAIT_FONTS_MS = 4000;

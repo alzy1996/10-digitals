@@ -54,7 +54,7 @@ export default function LengthTape({ imgW, imgH, y, onChange, mmPerPx, deltaCm, 
         if (e.key === 'ArrowDown') onChange(y + pxPerCm * 0.5);
       }}
     >
-      <rect x={left} y={y - tapeH / 2} width={right - left} height={tapeH} fill="rgba(251,248,244,.86)" stroke="var(--clay)" strokeWidth={Math.max(1, imgH * 0.0016)} rx={tapeH * 0.2} />
+      <rect x={left} y={y - tapeH / 2} width={right - left} height={tapeH} fill="rgba(250,249,247,.86)" stroke="var(--clay)" strokeWidth={Math.max(1, imgH * 0.0016)} rx={tapeH * 0.2} />
       {ticks.map((tx, i) => (
         <line key={i} x1={tx} x2={tx} y1={y - tapeH / 2} y2={y - tapeH / 2 + (i % 5 === 0 ? tapeH * 0.8 : tapeH * 0.45)} stroke="var(--clay)" strokeWidth={Math.max(1, imgH * 0.0014)} />
       ))}

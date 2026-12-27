@@ -5,6 +5,9 @@ import { usePublicShop } from './state/shop.jsx';
 import { useSession } from './state/session.js';
 import { copyText } from './reports/share.js';
 import { APP } from './lib/config.js';
+import Front from '../../components/Front.jsx';
+import Logo from '../../components/Logo.jsx';
+import TopBar from '../../components/TopBar.jsx';
 import Button from './ui/Button.jsx';
 import Icon from './ui/Icon.jsx';
 import IconButton from './ui/IconButton.jsx';
@@ -49,19 +52,6 @@ function useWarmModels() {
   }, []);
 }
 
-/** Care & Us lockup for the top row: the beard mark in a ring, both scripts. */
-function LihyaMark() {
-  const { lang } = useT();
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-plum">
-        <Icon name="logo" size={22} className="text-plum" />
-      </span>
-      <span className="truncate whitespace-nowrap font-display text-lg font-semibold leading-none text-plum">{lang === 'ar' ? APP.nameAr : APP.name}</span>
-    </div>
-  );
-}
-
 /** The code made earlier in this visit, still valid: shown again after the session was wiped. */
 function LastCode({ entry }) {
   const { t, lang } = useT();
@@ -94,7 +84,7 @@ function NotActive() {
     <ScreenFrame title={t('beard.shop.public.inactive.title')} topBar={false}>
       <div className="flex min-h-full flex-col gap-10">
         <div className="flex items-center justify-between gap-3">
-          <LihyaMark />
+          <Logo />
           <LangSwitch />
         </div>
         <section className="rounded-card border border-line bg-surface p-6" aria-live="polite">
@@ -152,73 +142,42 @@ export default function S21TryAtHome() {
     navigate(path('capture'));
   };
 
-  const footer = (
-    <Button icon="camera" loading={leaving} onClick={start}>
-      {t('beard.home.start')}
-    </Button>
-  );
-
   return (
-    <ScreenFrame title={names.main || t('beard.home.title')} topBar={false} footer={footer}>
-      <div className="flex flex-col gap-8 pt-[env(safe-area-inset-top)]">
-        <div className="flex items-center justify-between gap-3">
-          <LihyaMark />
-          <LangSwitch />
-        </div>
-
-        <section aria-labelledby="home-promise" className="flex flex-col items-center text-center">
-          <div className="w-full rounded-card border border-plum p-1.5">
-            <div className="flex flex-col items-center gap-2 rounded-[12px] border border-plum px-4 py-5">
-              <p className="text-xs font-semibold uppercase text-plum ltr:tracking-[0.25em] rtl:text-sm">{t('beard.home.title')}</p>
-              {names.main ? (
-                <p className="font-display text-[34px] leading-[1.1] text-ink">
-                  <bdi>{names.main}</bdi>
-                </p>
-              ) : null}
-              {names.other ? (
-                <p lang={names.otherLang} className="font-display text-lg leading-tight text-ink2">
-                  <bdi>{names.other}</bdi>
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <h1 id="home-promise" className="mt-8 font-display text-[44px] leading-[1.08] text-ink">
-            {t('beard.home.promise')}
-          </h1>
-          <p className="mt-4 max-w-sm text-lg text-ink2">{t('beard.home.lead')}</p>
-        </section>
-
-        {last ? <LastCode entry={last} /> : null}
-
-        <section aria-labelledby="home-steps">
-          <h2 id="home-steps" className="!font-sans text-xs font-semibold uppercase text-ink2 ltr:tracking-[0.2em] rtl:text-sm">
-            {t('beard.home.steps.title')}
-          </h2>
-          <ol className="mt-3 overflow-hidden rounded-card border border-line bg-surface">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="flex items-start gap-4 border-line p-4 [&:not(:first-child)]:border-t">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-plum text-plum">
-                  <Icon name={s.icon} size={22} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="flex items-baseline gap-2 text-lg leading-snug text-ink">
-                    <span className="num font-display text-plum">{i + 1}</span>
-                    <span>{t(s.title)}</span>
-                  </h3>
-                  <p className="mt-1 text-sm text-ink2">{t(s.body)}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <div className="flex items-start gap-3 px-1 pb-2">
-          <Icon name="lock" size={20} className="mt-0.5 text-plum" />
-          <p className="text-sm text-ink2">
-            {t('beard.home.private')} {t('beard.home.noSignup')}
-          </p>
-        </div>
-      </div>
-    </ScreenFrame>
+    <Front
+      look="beard"
+      bar={<TopBar clear onBack={() => navigate('/')} />}
+      eyebrow={t('beard.home.title')}
+      title={<bdi>{names.main || APP.name}</bdi>}
+      sub={names.other ? <p lang={names.otherLang} className="mt-1 text-[#5b4139]"><bdi>{names.other}</bdi></p> : null}
+      lead={t('beard.home.lead')}
+    >
+      <Button icon="camera" loading={leaving} onClick={start}>
+        {t('beard.home.start')}
+      </Button>
+      {last ? <LastCode entry={last} /> : null}
+      <section aria-labelledby="home-steps">
+        <h2 id="home-steps" className="sr-only">{t('beard.home.steps.title')}</h2>
+        <ol className="overflow-hidden rounded-card border border-line bg-surface">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="flex items-start gap-4 border-line p-4 [&:not(:first-child)]:border-t">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface2 text-plum">
+                <Icon name={s.icon} size={22} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="flex items-baseline gap-2 text-lg leading-snug text-ink">
+                  <span className="num font-display text-clay">{i + 1}</span>
+                  <span>{t(s.title)}</span>
+                </h3>
+                <p className="mt-1 text-sm text-ink2">{t(s.body)}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <p className="front-promise">
+        <Icon name="lock" size={20} className="mt-0.5" />
+        <span><b>{t('beard.home.promise')}</b> {t('beard.home.private')} {t('beard.home.noSignup')}</span>
+      </p>
+    </Front>
   );
 }

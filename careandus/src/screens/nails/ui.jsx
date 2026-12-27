@@ -24,7 +24,7 @@ export function DarkChip({ on = false, children, className = '', ...rest }) {
       type="button"
       aria-pressed={on}
       className={`press inline-flex min-h-tap shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[14px] font-semibold ${
-        on ? 'bg-white text-black' : 'bg-white/10 text-white active:bg-white/20'
+        on ? 'bg-cream text-stage' : 'bg-white/10 text-white active:bg-white/20'
       } ${className}`}
       {...rest}
     >
@@ -52,7 +52,7 @@ export function Toggle({ checked, onChange, label, dark = false }) {
       <span className="relative inline-flex h-7 w-12 shrink-0 items-center">
         <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span className={`absolute inset-0 rounded-full transition ${checked ? 'bg-plum' : dark ? 'bg-white/25' : 'bg-line'}`} />
-        <span className={`absolute h-5 w-5 rounded-full bg-white shadow transition ${checked ? 'ltr:translate-x-6 rtl:-translate-x-6' : 'ltr:translate-x-1 rtl:-translate-x-1'}`} />
+        <span className={`absolute h-5 w-5 rounded-full bg-cream shadow transition ${checked ? 'ltr:translate-x-6 rtl:-translate-x-6' : 'ltr:translate-x-1 rtl:-translate-x-1'}`} />
       </span>
     </label>
   );

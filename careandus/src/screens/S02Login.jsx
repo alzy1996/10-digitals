@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import Front from '../components/Front.jsx';
 import TopBar from '../components/TopBar.jsx';
 import Button from '../components/Button.jsx';
 import { ErrorBox } from '../components/States.jsx';
@@ -80,26 +81,25 @@ export default function S02Login() {
     }
   };
 
+  const bar = <TopBar clear onBack={() => navigate('/')} />;
   if (demoMode) {
     return (
-      <main className="screen mx-auto max-w-[560px]">
-        <TopBar title={t('login.title')} onBack={() => navigate('/')} />
-        <div className="card mb-6 p-4" role="note">
+      <Front look="polish" bar={bar} title={t('login.title')}>
+        <div className="card p-4" role="note">
           <div className="font-semibold">{t('login.demoTitle')}</div>
           <p className="mt-1 text-sm text-ink2">{t('login.demoBody')}</p>
         </div>
         <Button icon="check" onClick={() => signInDemo()}>
           {t('login.demoEnter')}
         </Button>
-        <p className="mt-8 text-xs text-ink2">{t('login.privacy')}</p>
-      </main>
+        <p className="text-xs text-[#5b4139]">{t('login.privacy')}</p>
+      </Front>
     );
   }
 
   return (
-    <main className="screen mx-auto max-w-[560px]">
-      <TopBar title={t('login.title')} onBack={() => navigate('/')} />
-      <p className="mb-6 text-ink2">{t('login.lead')}</p>
+    <Front look="polish" bar={bar} title={t('login.title')} lead={t('login.lead')}>
+      <div>
       <label className="label mb-2 block" htmlFor="email">
         {t('login.email')}
       </label>
@@ -109,7 +109,7 @@ export default function S02Login() {
         inputMode="email"
         autoComplete="email"
         dir="ltr"
-        className="field mb-4 text-start"
+        className="field mb-4 bg-surface text-start"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="name@salon.om"
@@ -132,7 +132,7 @@ export default function S02Login() {
           {t('login.sendLink')}
         </Button>
       )}
-      <div className="my-6 flex items-center gap-3 text-sm text-ink2">
+      <div className="my-6 flex items-center gap-3 text-sm text-[#5b4139]">
         <span className="h-px flex-1 bg-line" />
         {t('common.or')}
         <span className="h-px flex-1 bg-line" />
@@ -141,8 +141,9 @@ export default function S02Login() {
         {t('login.google')}
       </Button>
       {err ? <ErrorBox title={t('login.error')} body={t(`login.err.${err}`) === `login.err.${err}` ? err : t(`login.err.${err}`)} /> : null}
-      <p className="mt-8 text-xs text-ink2">{t('login.privacy')}</p>
-    </main>
+      </div>
+      <p className="text-xs text-[#5b4139]">{t('login.privacy')}</p>
+    </Front>
   );
 }
 

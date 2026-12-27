@@ -4,7 +4,7 @@ import { LangProvider, useT } from './lib/i18n/useT.js';
 import { SnackbarProvider } from './components/Snackbar.jsx';
 import { AppProvider, useApp } from './hooks/useApp.jsx';
 import { SessionProvider, useSession } from './hooks/useSession.jsx';
-import { APP } from './config/app.js';
+import Logo from './components/Logo.jsx';
 import { routerBase } from './lib/url.js';
 import { demoMode } from './lib/firebase.js';
 import { visiting } from './site/salon.js';
@@ -44,11 +44,10 @@ const S27Requests = lazy(() => import('./screens/S27Requests.jsx'));
 const VisitCard = lazy(() => import('./screens/VisitCard.jsx'));
 
 function Loading() {
-  const { lang } = useT();
   return (
     <div className="grid min-h-dvh place-items-center bg-bg" aria-busy>
       <div className="text-center">
-        <div className="font-display text-3xl text-plum">{lang === 'ar' ? APP.nameAr : APP.name}</div>
+        <Logo className="text-[44px]" />
         <div className="mx-auto mt-4 h-0.5 w-16 bg-clay" style={{ animation: 'pulse-soft 1.2s infinite' }} />
       </div>
     </div>
@@ -61,7 +60,7 @@ function DemoBanner({ front = false }) {
   const loc = useLocation();
   if (!demoMode || (loc.pathname === '/' && !front)) return null; // the website says it in its own top line
   return (
-    <div role="note" className="bg-plum px-4 py-1.5 text-center text-xs font-semibold text-onplum">
+    <div role="note" className="bg-[#e4d1c0] px-4 py-1.5 text-center text-xs text-[#5d4c40]">
       {t('demo.banner')}
     </div>
   );

@@ -96,7 +96,7 @@ export function CompareSheet({ open, onClose, engine, variants, onApply, onRemov
         <div
           ref={box}
           dir="ltr"
-          className="relative w-full touch-none select-none overflow-hidden rounded-card bg-black"
+          className="relative w-full touch-none select-none overflow-hidden rounded-card bg-stage"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             onDrag(e);
@@ -105,11 +105,11 @@ export function CompareSheet({ open, onClose, engine, variants, onApply, onRemov
         >
           <img src={after} alt={t('nails.after')} className="block w-full" draggable={false} />
           <img src={before} alt={t('nails.before')} className="absolute inset-0 block h-full w-full" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} draggable={false} />
-          <div className="absolute inset-y-0 w-0.5 bg-white" style={{ left: `${split}%` }}>
-            <span className="absolute top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-black/60" />
+          <div className="absolute inset-y-0 w-0.5 bg-cream" style={{ left: `${split}%` }}>
+            <span className="absolute top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-stage/60" />
           </div>
-          <span className="absolute left-3 top-3 rounded-full bg-black/60 px-3 py-1 text-[12px] font-bold text-white">{t('nails.before')}</span>
-          <span className="absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1 text-[12px] font-bold text-white">{t('nails.after')}</span>
+          <span className="absolute left-3 top-3 rounded-full bg-stage/60 px-3 py-1 text-[12px] font-bold text-white">{t('nails.before')}</span>
+          <span className="absolute right-3 top-3 rounded-full bg-stage/60 px-3 py-1 text-[12px] font-bold text-white">{t('nails.after')}</span>
         </div>
       ) : null}
     </StudioSheet>

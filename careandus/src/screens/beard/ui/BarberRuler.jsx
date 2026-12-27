@@ -90,7 +90,7 @@ export default function BarberRuler({
       aria-label={t('beard.ui.ruler.label', { mm: valueText })}
       className={cx(size ? undefined : vertical ? 'h-full w-auto' : 'h-auto w-full', className)}
       style={fluidStyle}
-      fontFamily="'IBM Plex Sans Arabic', system-ui, sans-serif"
+      fontFamily="'Readex Pro', system-ui, sans-serif"
       direction="ltr"
     >
       <rect {...band} fill={color} fillOpacity={0.18} />

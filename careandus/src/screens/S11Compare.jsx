@@ -43,7 +43,7 @@ export default function S11Compare() {
           ctx.scale(k, k);
           ctx.setLineDash([12 / k, 8 / k]);
           ctx.lineWidth = 2 / k;
-          ctx.strokeStyle = 'rgba(251,248,244,.9)';
+          ctx.strokeStyle = 'rgba(250,249,247,.9)';
           ctx.stroke(new Path2D(silhouettePath(cut, data.renderData).outline));
           ctx.restore();
         } : undefined, worn);

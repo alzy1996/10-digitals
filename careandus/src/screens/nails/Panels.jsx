@@ -108,7 +108,7 @@ export function ShapePanel({ design, onChange }) {
               key={s.key}
               type="button"
               onClick={() => onChange({ shape: s.key, length: Math.max(design.length, s.minLen) })}
-              className={`flex min-h-[76px] w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-card border ${sel ? 'border-white bg-white text-black' : 'border-white/15 bg-white/5 text-white'}`}
+              className={`flex min-h-[76px] w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-card border ${sel ? 'border-white bg-cream text-stage' : 'border-white/15 bg-white/5 text-white'}`}
               aria-pressed={sel}
             >
               <ShapeIcon shape={s.key} length={Math.max(0.35, s.minLen)} size={34} fill={sel ? '#1D1A18' : 'none'} />

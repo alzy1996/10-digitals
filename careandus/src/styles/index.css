@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './brand.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -13,7 +14,7 @@
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    font-family: 'Readex Pro', system-ui, sans-serif;
     font-size: 16px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -21,21 +22,22 @@
     overscroll-behavior-y: none;
   }
   html[lang='ar'] body {
-    font-size: 17px;
+    font-size: 16px;
   }
   h1,
   h2,
   h3 {
-    font-family: Fraunces, Amiri, Georgia, serif;
-    font-weight: 600;
+    font-family: 'League Spartan', 'Readex Pro', sans-serif;
+    font-weight: 500;
     line-height: 1.15;
     letter-spacing: -0.01em;
   }
   html[lang='ar'] h1,
   html[lang='ar'] h2,
   html[lang='ar'] h3 {
-    font-family: Amiri, Fraunces, serif;
-    font-weight: 700;
+    font-family: 'Readex Pro', sans-serif;
+    font-weight: 600;
+    line-height: 1.35;
     letter-spacing: 0;
   }
   button {

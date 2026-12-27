@@ -14,7 +14,7 @@ const FALLBACK = Object.freeze({
   line: '#e3d9cf',
   text: '#1d1a1c',
   text2: '#6b6166',
-  brass: '#5b2a4d',
+  brass: '#141312',
 });
 const TOKEN_VARS = Object.freeze({
   bg: '--bg',
@@ -25,9 +25,9 @@ const TOKEN_VARS = Object.freeze({
   brass: '--plum',
 });
 
-const DISPLAY_AR = 'Amiri, Fraunces, serif';
-const DISPLAY_LATN = 'Fraunces, Amiri, Georgia, serif';
-const BODY = '"IBM Plex Sans Arabic", system-ui, sans-serif';
+const DISPLAY_AR = "'Readex Pro', sans-serif";
+const DISPLAY_LATN = "'League Spartan', 'Readex Pro', sans-serif";
+const BODY = '"Readex Pro", system-ui, sans-serif';
 const MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
 
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
@@ -55,10 +55,10 @@ async function fontsReady() {
   if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return;
   const sample = 'لحية Care 0123';
   const loads = [
-    '700 64px Amiri',
-    '600 64px Fraunces',
-    '400 32px "IBM Plex Sans Arabic"',
-    '600 32px "IBM Plex Sans Arabic"',
+    '600 64px "Readex Pro"',
+    '600 64px "League Spartan"',
+    '400 32px "Readex Pro"',
+    '600 32px "Readex Pro"',
   ].map((f) => document.fonts.load(f, sample).catch(() => null));
   let timer;
   await Promise.race([Promise.all(loads), new Promise((r) => (timer = setTimeout(r, 2500)))]);

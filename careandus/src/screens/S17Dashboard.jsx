@@ -104,7 +104,7 @@ export default function S17Dashboard() {
         </Section>
         <Section title={t('dash.week')}>
           <div className="card overflow-x-auto p-4">
-            <BarChart rows={perDay} color="#B76E62" label={t('dash.week')} />
+            <BarChart rows={perDay} color="#A9824F" label={t('dash.week')} />
           </div>
         </Section>
         <Section title={t('dash.stylists')}>

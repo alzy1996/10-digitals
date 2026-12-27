@@ -17,11 +17,14 @@ export default {
         ok: 'var(--ok)',
         warn: 'var(--warn)',
         risk: 'var(--risk)',
+        // around the camera picture, light and dark theme alike
+        stage: '#1f1714',
+        cream: '#faf9f7',
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans Arabic"', 'system-ui', 'sans-serif'],
-        display: ['Fraunces', 'Amiri', 'Georgia', 'serif'],
-        displayAr: ['Amiri', 'Fraunces', 'serif'],
+        sans: ['"Readex Pro"', 'system-ui', 'sans-serif'],
+        display: ['"League Spartan"', '"Readex Pro"', 'sans-serif'],
+        displayAr: ['"Readex Pro"', 'sans-serif'],
       },
       fontSize: {
         xs: ['12px', '1.5'],
@@ -33,8 +36,8 @@ export default {
         '3xl': ['48px', '1.15'],
       },
       borderRadius: {
-        control: '12px',
-        card: '20px',
+        control: '14px',
+        card: '22px',
       },
       boxShadow: {
         sheet: '0 8px 24px rgba(29,26,28,0.08)',

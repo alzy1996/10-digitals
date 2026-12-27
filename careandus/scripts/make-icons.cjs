@@ -5,10 +5,10 @@ const path = require('node:path');
 
 const mark = (size, pad) => `<!doctype html><html><body style="margin:0;background:transparent">
 <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="${pad ? 0 : 14}" fill="#5B2A4D"/>
+  <rect width="64" height="64" rx="${pad ? 0 : 14}" fill="#141312"/>
   <g transform="${pad ? 'translate(12.8 12.8) scale(0.6)' : ''}">
-    <path d="M24 12c-4 10 2 16 9 22s9 12 5 18" fill="none" stroke="#FBF8F4" stroke-width="3.4" stroke-linecap="round"/>
-    <path d="M33 11c-3 8 1 13 6 18s7 10 4 16" fill="none" stroke="#B76E62" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M24 12c-4 10 2 16 9 22s9 12 5 18" fill="none" stroke="#FAF9F7" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M33 11c-3 8 1 13 6 18s7 10 4 16" fill="none" stroke="#A9824F" stroke-width="2.2" stroke-linecap="round"/>
   </g>
 </svg></body></html>`;
 
