@@ -46,12 +46,16 @@ jobs:
       - run: npm run check:size
 
   worker:
-    name: AI Worker tests
+    name: Worker tests (${{ matrix.folder }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [worker, meta-worker]
     defaults:
       run:
-        working-directory: careandus/worker
+        working-directory: careandus/${{ matrix.folder }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,7 +63,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: careandus/worker/package-lock.json
+          cache-dependency-path: careandus/${{ matrix.folder }}/package-lock.json
 
       - run: npm ci
       - run: npm test

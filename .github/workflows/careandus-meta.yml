@@ -1,0 +1,83 @@
+# The message server for WhatsApp, Instagram and Facebook (careandus/meta-worker) to Cloudflare, by one click.
+# The steps for the secrets and variables: careandus/meta-worker/README.md.
+name: Care & Us message server
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: careandus-meta
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test and deploy to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash # stops when the first part of a pipe fails
+        working-directory: careandus/meta-worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      META_TOKEN: ${{ secrets.META_TOKEN }}
+      META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+      META_VERIFY_TOKEN: ${{ secrets.META_VERIFY_TOKEN }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MESSAGES }}
+      PROJECT: ${{ secrets.VITE_FB_PROJECT_ID }}
+      SALON: ${{ vars.META_SALON_ID }}
+      WA_PHONE: ${{ vars.META_WA_PHONE_ID }}
+      WA_ACCOUNT: ${{ vars.META_WA_ACCOUNT_ID }}
+      FB_PAGE: ${{ vars.META_FB_PAGE_ID }}
+      MORE_ORIGINS: ${{ vars.META_MORE_ORIGINS }} # optional: your own domain, for example https://careandus.om
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Check the settings
+        working-directory: .
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID META_TOKEN META_APP_SECRET META_VERIFY_TOKEN FIREBASE_SERVICE_ACCOUNT PROJECT SALON; do
+            if [ -z "${!name}" ]; then echo "::error::$name is empty. See careandus/meta-worker/README.md, step 5."; missing=1; fi
+          done
+          if [ -z "$WA_PHONE" ] && [ -z "$FB_PAGE" ]; then echo "::error::Add META_WA_PHONE_ID or META_FB_PAGE_ID (variables)."; missing=1; fi
+          account="$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | jq -r '.project_id // empty' 2>/dev/null || true)"
+          if [ "$account" != "$PROJECT" ]; then echo "::error::FIREBASE_SERVICE_ACCOUNT_MESSAGES is not the JSON key of your Firebase project."; missing=1; fi
+          exit $missing
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: careandus/meta-worker/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Deploy
+        run: |
+          npx wrangler deploy \
+            --var "FIREBASE_PROJECT_ID:$PROJECT" \
+            --var "SALON_ID:$SALON" \
+            --var "ALLOWED_ORIGINS:https://$PROJECT.web.app,https://$PROJECT.firebaseapp.com,$MORE_ORIGINS" \
+            --var "WA_PHONE_ID:$WA_PHONE" \
+            --var "WA_ACCOUNT_ID:$WA_ACCOUNT" \
+            --var "FB_PAGE_ID:$FB_PAGE" | tee deploy.log
+
+      - name: Store the secrets at Cloudflare
+        run: |
+          jq -n '{META_TOKEN: env.META_TOKEN, META_APP_SECRET: env.META_APP_SECRET, META_VERIFY_TOKEN: env.META_VERIFY_TOKEN, FIREBASE_SERVICE_ACCOUNT: env.FIREBASE_SERVICE_ACCOUNT}' | npx wrangler secret bulk
+
+      - name: The address for Meta
+        run: |
+          url="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)"
+          {
+            echo "Variable \`VITE_META_WORKER_URL\`: $url"
+            echo
+            echo "Callback URL for Meta: $url/webhook"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

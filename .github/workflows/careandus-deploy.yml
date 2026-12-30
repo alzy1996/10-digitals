@@ -35,6 +35,8 @@ jobs:
       VITE_FB_APP_ID: ${{ secrets.VITE_FB_APP_ID }}
       VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
       VITE_AI_WORKER_URL: ${{ secrets.VITE_AI_WORKER_URL }}
+      # The message server (meta-worker/README.md). Empty: WhatsApp opens on the phone instead.
+      VITE_META_WORKER_URL: ${{ vars.VITE_META_WORKER_URL }}
       # Which salon the website books for: its id from Owner -> Settings. Not a secret, so a repository variable.
       VITE_SITE_SALON: ${{ vars.VITE_SITE_SALON }}
     steps:
