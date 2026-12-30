@@ -1,1 +1,0 @@
-import{U as e,Y as t}from"./salons-C8QWBAvG.js";import{C as n,D as r,G as i,V as a}from"./time-BqkNnC6Z.js";function o(o,{type:s,clientId:c=null,consultationId:l=null,granted:u}){return e(r(a(n,`salons`,o,`consents`),{type:s,clientId:c,consultationId:l,granted:!!u,at:i(),by:t()}),`consent`)}export{o as t};
