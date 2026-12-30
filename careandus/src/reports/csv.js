@@ -1,5 +1,6 @@
 // CSV import/export (PRD 11.3). UTF-8 with or without BOM in; UTF-8 with BOM out (for Excel).
 import { PRODUCT_CATEGORIES } from '../services/schema.js';
+import { num } from '../salon/logic.js';
 
 /** RFC 4180-style parser: quotes, escaped quotes, commas and newlines inside quotes, CRLF, BOM. */
 export function parseCsv(text) {
@@ -88,6 +89,31 @@ export function validateProducts(text) {
     if (section && !['hair', 'nails', 'beard'].includes(section)) reasons.push('csv.err.section');
     if (reasons.length) invalid.push({ line: r._line, row: r, reasons });
     else valid.push({ name: r.name, nameAr: r.nameAr, category: cat, section: section || null, priceOmr: Math.round(price * 1000) / 1000, active });
+  }
+  return { valid, invalid };
+}
+
+const UNIT_WORDS = { ml: 'ml', 'مل': 'ml', g: 'g', gram: 'g', 'غرام': 'g', 'غ': 'g', pc: 'pc', pcs: 'pc', piece: 'pc', 'قطعة': 'pc' };
+
+/** stock: name,nameAr,service,unit,qty,perVisit,lowAt,hex. An empty service means "used in every visit" (gloves, towels). */
+export function validateStock(text) {
+  const { header, records } = toObjects(parseCsv(text));
+  const missing = checkHeader(header, ['name', 'nameAr', 'service', 'unit', 'qty', 'perVisit', 'lowAt']);
+  if (missing) return { error: 'header', missing, valid: [], invalid: [] };
+  const valid = [];
+  const invalid = [];
+  for (const r of records) {
+    const reasons = [];
+    const service = r.service.toLowerCase();
+    const u = UNIT_WORDS[r.unit.toLowerCase()];
+    const [qty, perVisit, lowAt] = [num(r.qty), num(r.perVisit), num(r.lowAt || '0')];
+    if (!r.name && !r.nameAr) reasons.push('csv.err.name');
+    if (service && !['hair', 'nails', 'beard'].includes(service)) reasons.push('csv.err.section');
+    if (!u) reasons.push('csv.err.unit');
+    if ([qty, perVisit, lowAt].some(Number.isNaN) || perVisit <= 0) reasons.push('csv.err.number');
+    if (r.hex && !/^#[0-9a-f]{6}$/i.test(r.hex)) reasons.push('csv.err.hex');
+    if (reasons.length) invalid.push({ line: r._line, row: r, reasons });
+    else valid.push({ name: r.name.slice(0, 80), nameAr: r.nameAr.slice(0, 80), service, section: service || null, unit: u, qty, perVisit, lowAt, hex: r.hex || null });
   }
   return { valid, invalid };
 }

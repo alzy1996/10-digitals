@@ -32,18 +32,34 @@ export const CONSENT_TYPES = ['ai_render', 'profile_save'];
 export const SWATCH_LIGHTS = ['daylight', 'salon'];
 export const SOURCES = ['chair', 'look-code'];
 
+// The salon's day (src/salon). One 8-character code links everything about a visit: the request from the website,
+// the booking, the customer's barcode page (pass) and the approved extra time all use it as their document id.
+export const BOOKING_STATUS = ['booked', 'arrived', 'working', 'finished', 'cancelled', 'noshow'];
+export const PASS_STATUS = ['requested', ...BOOKING_STATUS];
+export const BOOKING_SOURCES = ['website', 'home', 'whatsapp', 'instagram', 'facebook', 'phone', 'walkin'];
+export const CHANNELS = ['whatsapp', 'instagram', 'facebook', 'website'];
+export const PAID_BY = ['cash', 'card', 'transfer'];
+export const STOCK_UNITS = ['ml', 'g', 'pc'];
+export const MOVE_REASONS = ['visit', 'added', 'counted', 'waste'];
+export const ORDER_STATUS = ['new', 'ready', 'done', 'cancelled'];
+export const PAYMENT_KINDS = ['advance', 'salary', 'bonus', 'deduction'];
+export const EXTRA_STATUS = ['approved', 'refused'];
+export const MESSAGE_KINDS = ['text', 'offer', 'barcode', 'order', 'media'];
+export const MESSAGE_STATUS = ['opened', 'sent', 'delivered', 'read', 'failed'];
+export const BOOKING_CODE_LENGTH = 8;
+
 // Allowed keys per document / nested map.
 export const FIELDS = {
   salon: ['name', 'nameAr', 'languages', 'timezone', 'schemaVersion', 'sections', 'settings', 'whatsapp', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
-  salonSettings: ['privateMode', 'idleWipeMin', 'aiPreview', 'aiDailyCap', 'growthCmPerMonth', 'retentionDays', 'tryAtHome', 'guardChart', 'beardGrowthMmPerDay'],
+  salonSettings: ['privateMode', 'idleWipeMin', 'aiPreview', 'aiDailyCap', 'growthCmPerMonth', 'retentionDays', 'tryAtHome', 'guardChart', 'beardGrowthMmPerDay', 'place', 'placeRadiusM', 'openFrom', 'openTo'],
   publicSalon: ['name', 'nameAr', 'tryAtHome', 'whatsapp', 'sections', 'updatedAt', 'updatedBy'],
   user: ['salonIds', 'lastSalonId', 'updatedAt'],
-  staff: ['uid', 'name', 'email', 'role', 'active', 'sections', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
-  invite: ['email', 'role', 'sections', 'createdAt', 'createdBy'],
+  staff: ['uid', 'name', 'email', 'role', 'active', 'sections', 'workFrom', 'workTo', 'offDays', 'offDates', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  invite: ['email', 'name', 'role', 'sections', 'createdAt', 'createdBy'],
   swatchLine: ['name', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
   swatch: ['code', 'level', 'tone', 'labMeasured', 'scannedAt', 'scannedBy', 'light', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
-  product: ['name', 'nameAr', 'category', 'section', 'priceOmr', 'active', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
-  client: ['displayName', 'phone', 'consent', 'profile', 'hair', 'history', 'shrinkagePct', 'growthCmPerMonth', 'lastVisitAt', 'visits', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  product: ['name', 'nameAr', 'category', 'section', 'priceOmr', 'active', 'onShelf', 'hex', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  client: ['displayName', 'phone', 'consent', 'profile', 'hair', 'history', 'shrinkagePct', 'growthCmPerMonth', 'lastVisitAt', 'visits', 'offersOk', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
   clientConsent: ['profile', 'at', 'by'],
   clientProfile: ['faceShape', 'mst', 'undertone', 'eyes', 'ageBand'],
   clientHair: ['rootLevel', 'endsLevel', 'greyPct', 'texture', 'density', 'lengthBand'],
@@ -68,7 +84,24 @@ export const FIELDS = {
   beardShape: ['chin', 'jFront', 'mustacheFloating', 'fadeB', 'flare', 'lengthAdjustable'],
   cutCard: ['zonesMm', 'guards', 'cheekLineMm', 'necklineMm', 'notes', 'safetyFlags'],
   // A look a customer sends from home (any service). Never a photo.
-  request: ['section', 'params', 'customerName', 'customerPhone', 'note', 'preferredDate', 'status', 'lang', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  request: ['section', 'params', 'customerName', 'customerPhone', 'note', 'preferredDate', 'status', 'lang', 'offersOk', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  // The salon's day. Money is a whole number of baisa (1 rial = 1000 baisa), so sums never drift.
+  booking: ['clientId', 'clientName', 'clientPhone', 'lang', 'section', 'items', 'staffUid', 'staffName', 'dayKey', 'time', 'minutes', 'status', 'confirmed', 'source', 'note', 'choice', 'stockId', 'visitId', 'offerId', 'arrivedAt', 'startedAt', 'finishedAt', 'finishedBy', 'work', 'used', 'sold', 'totalBaisa', 'paidBy', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  slot: ['bookingId', 'at', 'by'], // {staffUid}_{dayKey}_{HHMM}: one person cannot be booked twice, on any phone
+  stock: ['name', 'nameAr', 'section', 'unit', 'hex', 'qty', 'perVisit', 'lowAt', 'fullAt', 'active', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  stockMove: ['stockId', 'delta', 'reason', 'bookingId', 'demo', 'at', 'by'],
+  order: ['clientId', 'clientName', 'clientPhone', 'productId', 'name', 'nameAr', 'qty', 'priceBaisa', 'status', 'source', 'paidBy', 'dayKey', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  attendance: ['uid', 'name', 'dayKey', 'inAt', 'inPlace', 'outAt', 'outPlace', 'fixedBy', 'fixNote', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  extra: ['uid', 'dayKey', 'minutes', 'status', 'demo', 'at', 'by'], // id = booking code; needs the customer's yes on the pass
+  pay: ['uid', 'baseBaisa', 'ratePct', 'extraBaisaPerHour', 'updatedAt', 'updatedBy'], // owner only
+  payment: ['uid', 'month', 'kind', 'amountBaisa', 'note', 'demo', 'at', 'by'], // owner only
+  offer: ['title', 'titleAr', 'text', 'textAr', 'section', 'discountPct', 'from', 'to', 'active', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  publicOffer: ['title', 'titleAr', 'text', 'textAr', 'section', 'discountPct', 'from', 'to', 'updatedAt', 'updatedBy'],
+  offerSend: ['offerId', 'clientId', 'channel', 'status', 'at', 'by'], // {offerId}_{clientId}: nobody gets an offer twice
+  chat: ['channel', 'clientId', 'name', 'handle', 'lastText', 'lastFrom', 'lastAt', 'unread', 'windowUntil', 'takenBy', 'demo', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+  message: ['from', 'text', 'kind', 'status', 'error', 'refId', 'demo', 'at', 'by'],
+  // publicSalons/{salonId}/passes/{code}: what the customer sees. Read by exact code only; no phone number, no prices list.
+  pass: ['name', 'section', 'dayKey', 'time', 'status', 'lang', 'choice', 'work', 'staffName', 'totalBaisa', 'arrivedAt', 'startedAt', 'finishedAt', 'answer', 'answerAt', 'answerBy', 'rating', 'comment', 'demo', 'createdAt', 'updatedAt'],
   // Catalog docs (hair_cuts, hair_fringes, hair_styles, hair_shades, hair_techniques, hair_looks, beard_styles) carry the seed JSON plus these owner fields.
   catalogOwner: ['hidden', 'localFit', 'signature', 'swatchRef', 'updatedAt', 'updatedBy'],
 };

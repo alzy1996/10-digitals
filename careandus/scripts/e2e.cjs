@@ -2,6 +2,7 @@
 // Needs: `npm run emulators` (auth + firestore), the dev server with VITE_USE_EMULATORS=true, and a
 // front photo of a consenting adult at E2E_PHOTO. Screenshots go to E2E_OUT.
 // Usage: E2E_PHOTO=/path/front.jpg E2E_OUT=/tmp/shots node scripts/e2e.cjs
+// E2E_NPM=/path/node_modules: take the packages from there when cdn.jsdelivr.net can not be reached.
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,10 +40,22 @@ async function oobLink(email) {
   throw new Error('no oob link');
 }
 
+// Where cdn.jsdelivr.net is blocked: the same npm packages from a node_modules folder.
+async function localPackages(ctx) {
+  if (!process.env.E2E_NPM) return;
+  await ctx.route('https://cdn.jsdelivr.net/npm/**', (route) => {
+    const file = path.join(process.env.E2E_NPM, new URL(route.request().url()).pathname.slice(5).replace(/(.)@[\d.]+\//, '$1/'));
+    if (!fs.existsSync(file)) return route.abort();
+    const type = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm' }[path.extname(file)];
+    return route.fulfill({ body: fs.readFileSync(file), contentType: type || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } });
+  });
+}
+
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } : undefined;
   const browser = await chromium.launch({ proxy, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, locale: 'ar-OM', acceptDownloads: true });
+  await localPackages(ctx);
   const page = await ctx.newPage();
   const errors = [];
   process.on('exit', () => fs.writeFileSync(path.join(OUT, 'errors.txt'), errors.join('\n')));
@@ -80,9 +93,10 @@ async function oobLink(email) {
   await page.locator('#wa').fill('91234567');
   await shot(page, '02-create-salon');
   await page.getByRole('button', { name: /إنشاء الصالون/ }).click();
-  await page.waitForURL('**/home', { timeout: 60000 });
-  await page.getByText('أهلاً').waitFor({ timeout: 20000 });
+  await page.waitForURL('**/today', { timeout: 60000 }); // the day of the salon is the first page since version 3
   check('create salon + seed + demo', true);
+  await page.goto(`${BASE}/home`);
+  await page.getByText('أهلاً').waitFor({ timeout: 20000 });
   await shot(page, '03-home');
   const salonId = await page.evaluate(() => localStorage.getItem('khusla.salonId'));
   fs.writeFileSync(path.join(OUT, 'salon.txt'), salonId);
@@ -100,6 +114,7 @@ async function oobLink(email) {
     await btn(/عميلة جديدة/).click();
     await page.locator('#client-q').fill('مريم');
     await btn(/إضافة "مريم"/).click();
+    await page.getByRole('dialog').getByRole('button', { name: AR['sections.hair'] }).click(); // one tap on the service
     await page.waitForURL('**/capture');
     await btn(/فتح الكاميرا/).waitFor({ timeout: 90000 });
     check('on-device models load', true);
@@ -237,7 +252,7 @@ async function oobLink(email) {
     await shot(page, '15-done');
     await btn(/حفظ الزيارة/).click();
     await btn(/العميلة التالية/).click();
-    await page.waitForURL('**/home');
+    await page.waitForURL(/\/(home|today)$/);
     const photosLeft = await page.evaluate(
       () =>
         new Promise((res) => {
@@ -282,6 +297,7 @@ async function oobLink(email) {
   await page.waitForTimeout(800);
   await shot(page, '19-settings');
   await page.goto(`${BASE}/owner/staff`);
+  await page.locator('#inv-name').fill('Dana');
   await page.locator('#inv-email').fill('stylist@salon.om');
   await btn(/إنشاء دعوة/).click();
   await page.getByText(/الدعوة جاهزة/).waitFor();
@@ -315,6 +331,7 @@ async function oobLink(email) {
   // 6. Try at home (fresh customer, no account)
   if (PHOTO) {
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await localPackages(ctx2);
     const home = await ctx2.newPage();
     home.on('pageerror', (e) => errors.push(`home pageerror: ${e.message}`));
     await home.goto(`${BASE}/t/${salonId}`);

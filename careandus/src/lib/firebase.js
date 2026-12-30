@@ -55,8 +55,9 @@ export const projectId = config.projectId;
 
 if (usingEmulators) {
   const host = env.VITE_EMULATOR_HOST || (typeof location !== 'undefined' ? location.hostname : '127.0.0.1');
-  connectFirestoreEmulator(db, host, 8080);
-  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+  // other ports: when a second set of emulators runs on the same computer
+  connectFirestoreEmulator(db, host, Number(env.VITE_EMULATOR_FIRESTORE_PORT) || 8080);
+  connectAuthEmulator(auth, `http://${host}:${Number(env.VITE_EMULATOR_AUTH_PORT) || 9099}`, { disableWarnings: true });
 }
 
 /** App Check token for calls outside the Firebase SDK (the AI Worker forwards it to Firestore REST). */

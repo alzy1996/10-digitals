@@ -6,6 +6,9 @@ import { SALON_SETTINGS_DEFAULT, SECTIONS_DEFAULT } from '../config/app.js';
 import { SCHEMA_VERSION, SECTIONS } from './schema.js';
 import { seedCatalog } from './catalog.js';
 import { seedDemo } from './demo.js';
+import { loadSampleDay } from './salon/sample.js';
+import { demoMode } from '../lib/firebase.js';
+import { currentLang } from '../lib/i18n/useT.js';
 import { logAudit, diffFields } from './audit.js';
 import { currentUser } from './auth.js';
 
@@ -102,6 +105,7 @@ export async function createSalon({ name, nameAr, whatsapp, ownerName, sections 
   await committed(batch.commit(), 'salon');
   await seedCatalog(salonId);
   if (withDemo) await seedDemo(salonId);
+  if (withDemo && demoMode) await loadSampleDay(salonId, sectionsOn(on), currentLang());
   logAudit(salonId, 'salon.create', `salons/${salonId}`, { name: [null, name || nameAr] });
   return salonId;
 }

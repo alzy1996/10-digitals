@@ -72,7 +72,7 @@ export default function S17Dashboard() {
               full={false}
               icon="trash"
               onClick={async () => {
-                const n = await deleteDemo(app.salonId);
+                const n = await deleteDemo(app.salonId, app.isOwner);
                 snack.show({ message: t('dash.demoDeleted', { n }) });
               }}
             >

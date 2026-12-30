@@ -29,6 +29,8 @@ export const T = {
   'flow.step': ['Step {n} of {total}', 'الخطوة {n} من {total}'],
   'session.wiped': ['Session wiped for privacy. Photos erased from this device.', 'انتهت الجلسة حفاظاً على الخصوصية. حُذفت الصور من هذا الجهاز.'],
   'error.generic': ['Something went wrong. Try again.', 'حدث خطأ. حاولي مرة أخرى.'],
+  'error.crash': ['This page stopped', 'توقفت هذه الصفحة'],
+  'error.crashBody': ['Saved work is safe. Try again, or open Today.', 'ما تم حفظه في أمان. أعد المحاولة أو افتح صفحة اليوم.'],
   'error.permission': ['Not allowed for your role.', 'غير مسموح لصلاحيتك.'],
   'error.save': ['Could not save. It will retry when online.', 'تعذّر الحفظ. ستُعاد المحاولة عند الاتصال.'],
   'error.webgl': ['This device cannot show the color preview', 'هذا الجهاز لا يدعم معاينة اللون'],
@@ -753,6 +755,9 @@ export const T = {
 
   // owner: staff
   'staff.title': ['Staff', 'الفريق'],
+  'staff.name': ['Name', 'الاسم'],
+  'staff.nameHint': ['Customers see this name on their booking.', 'يظهر هذا الاسم للعملاء في الحجز.'],
+  'staff.rename': ['Change the name of {name}', 'تغيير اسم {name}'],
   'staff.team': ['Team', 'الفريق'],
   'staff.you': ['you', 'أنتِ'],
   'staff.inactive': ['Inactive', 'غير مفعّلة'],
@@ -795,7 +800,7 @@ export const T = {
   'settings.light': ['Light', 'فاتح'],
   'settings.dark': ['Dark', 'داكن'],
   'settings.demo': ['Demo data', 'البيانات التجريبية'],
-  'settings.demoNote': ['Removes the 3 demo clients and their consultations.', 'يحذف العميلات التجريبيات الثلاث واستشاراتهن.'],
+  'settings.demoNote': ['Removes everything that is marked "Demo". Real work stays.', 'يحذف كل ما يحمل علامة "تجريبي". يبقى العمل الحقيقي.'],
   'settings.audit': ['Audit trail', 'سجل التدقيق'],
   'settings.reset': ['Reset privacy defaults', 'استعادة إعدادات الخصوصية الافتراضية'],
 

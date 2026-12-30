@@ -59,32 +59,21 @@ export function AppProvider({ children }) {
   }, [userDoc, salonId]);
 
   useEffect(() => {
+    setSalon(null);
     if (!staffUser || !salonId) {
-      setSalon(null);
       setMe(staffUser ? null : undefined);
       return undefined;
     }
     setMe(undefined);
-    const a = watchSalon(salonId, setSalon);
-    const b = watchMe(salonId, setMe);
-    return () => {
-      a();
-      b();
-    };
+    return watchMe(salonId, setMe);
   }, [staffUser, salonId]);
 
   const isStaff = Boolean(me && me.active);
 
   useEffect(() => {
     if (!isStaff) return undefined;
-    const a = watchCatalog(salonId, setCatalog);
-    const b = watchLines(salonId, setLines);
-    const c = watchProducts(salonId, setProducts);
-    return () => {
-      a();
-      b();
-      c();
-    };
+    const stops = [watchSalon(salonId, setSalon), watchCatalog(salonId, setCatalog), watchLines(salonId, setLines), watchProducts(salonId, setProducts)];
+    return () => stops.forEach((stop) => stop());
   }, [isStaff, salonId]);
 
   useEffect(() => {

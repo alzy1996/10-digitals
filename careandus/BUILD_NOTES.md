@@ -13,6 +13,7 @@ Hair (KHUSLA) + Nails (Nail Mirror) + Beard (LIHYA) in one salon system on Fireb
 | 4 | Visit card (all services of one visit, PDF, WhatsApp), dashboard and reports per service | Done |
 | 5 | Branding, RTL / phone checks, GitHub Pages demo | Done (real devices: Sam, see below) |
 | Version 2 | New nail and hair engines, hairstyles to put on, website | Built and checked here; real phones: Sam, see below |
+| Version 3 | The whole day of the salon: inbox, calendar, barcode, stock, shop, offers, working time, salaries; message server for Meta | Built and checked here; real phones and the real Meta: see below |
 
 Sam approved all phases at once ("Approved all phases"), so 3–5 were built without stopping.
 
@@ -126,6 +127,29 @@ be put on, free engines only, and a website that looks like his reference pictur
 | 91 | Website menu: "How it works" goes to where its section starts in the page, and the menu marks the section on screen | The section is pinned while the next one slides over it, so from further down the browser thought it was already there and nothing moved. "Home" was always marked |
 | 92 | Website slider: the hair cut-out leaves the frame down to its own tips | A fixed height cut it off in a straight line on wide screens |
 
+## Decisions (version 3: the day of the salon)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 93 | One code of 8 characters is the id of the website request, the booking, the customer's page and the extra-time record | Nothing has to be matched by name or number later. No code = no link between two tables that could break |
+| 94 | The barcode holds the address of the customer's page; the team's scanner reads the code out of it. The page opens only with the link and carries name, times, service, work and the customer's own total, never the phone number | The customer needs no account. A lost link shows little |
+| 95 | Arrival, start, end, clock-in, clock-out and the customer's answer are times of the server | A phone with a wrong clock can not change them. The rules refuse any other time |
+| 96 | Clock-in compares the position of the phone with the salon's place inside the rules (`latlng.distance`) | The app alone could be bypassed. A phone can still fake its position: the app says so in Settings, and extra time needs a customer as well |
+| 97 | Extra time counts from visits outside the working hours of this person, and only after the customer confirmed the work or the owner approved it by hand | "Work extra time must be proved with the customer" |
+| 98 | The customer's answer can be written once, by whoever holds the link, and never changed by the team | Otherwise it proves nothing |
+| 99 | A finished visit is closed: only the owner or a manager can correct the total and the payment; everything else stays | Stock and salary were counted from it |
+| 100 | Time slots of 30 minutes are documents of their own (`slots/{person_day_time}`), written in one batch with the booking; the rules refuse a slot that exists | Two phones can not book the same person at the same time. Made without signal, the second one is refused when the phone is online again |
+| 101 | Money is whole baisa, amounts of stock have at most 3 decimals | 0.1 + 0.2 problems can not happen |
+| 102 | Salaries are in documents only the owner can read; managers and the team are refused by the rules, not only by the menu | The owner's wish |
+| 103 | The sample day goes through the same rules as real work and is marked `demo`; one button removes it | It shows every page on the first day and can not mix with real numbers |
+| 104 | Messages need a server because Meta calls an address and because the key may not be in the app: `meta-worker/` at Cloudflare, free plan. Without it WhatsApp opens on the phone with the text ready | Free by default, one step to automatic |
+| 105 | One permanent key (system user) for WhatsApp, Facebook and Instagram | One thing to renew instead of three |
+| 106 | Pictures and voice messages of customers are not stored, only a note that one arrived | Photos never go to Firebase |
+| 107 | Offers by WhatsApp only to customers who said yes; `STOP` and `إيقاف` take them off the list; a person never gets the same offer twice | Meta blocks numbers that send unwanted offers |
+| 108 | On Instagram and Facebook an offer is a post, not a message to all followers | Meta does not allow promotional messages to followers |
+| 109 | `privacy.html` is a page of its own, without the app | Meta's check opens it without JavaScript |
+| 110 | "Delete the data of a customer": card, messages, requests, agreements and open bookings go; finished visits and sales lose name and number | The privacy page promises it; the accounts of the month must still add up |
+
 ### Where the new parts come from
 
 | Part | Source, licence |
@@ -136,6 +160,8 @@ be put on, free engines only, and a website that looks like his reference pictur
 | Hair, face and hand models | MediaPipe, Apache-2.0 (as before; new: the face detector of the nail mirror) |
 | Background behind the hair | MI-GAN, MIT (as before), now also for hairstyles |
 | Website photos | Pexels licence (free for commercial use, no credit needed). Photo numbers: 19468309 (first screen), 19227482, 7389110, 19588500 (slider), 3557600 (round picture), 16689795, 19963482, 19375661 (three cards), 6612376, 5326675 (small round pictures). Nails, chrome and gold on them were made in Blender 5.3 |
+| Reading barcodes | The browser's own `BarcodeDetector`; where it is missing (iPhone) jsQR 1.4.0, Apache-2.0, loaded only on the scan page |
+| Drawing barcodes | qrcode-generator, MIT (as before) |
 | Fonts | League Spartan, Readex Pro, Playpen Sans Arabic: SIL OFL 1.1 |
 
 ## Test results (Phase 2)
@@ -192,8 +218,22 @@ be put on, free engines only, and a website that looks like his reference pictur
 - Hair, live, on 19 portraits: 0.77 overlap with the exact mask of the photo mode. All twelve looks checked on two clips.
 - The app without a network after the first visit: page, networks, face model and hairstyles come from the phone.
 
+## Test results (version 3)
+
+- Rules on the emulator: 189 of 189 (138 from before, 51 new). They include the attacks that matter: clock in from far away, a time in the past, an
+  answer written by the salon, a second answer, a stylist opening salaries, two bookings in one slot, using more stock twice.
+- Unit tests: 462 of 462. Message server: 17, and 16 more against the emulator with a stand-in for Meta.
+- `scripts/e2e-salon.cjs`, three phones at once (owner, stylist, customer) with the real rules: 19 of 19, from the invite
+  to the salary.
+- `scripts/e2e.cjs` (the chair, looks, agreement, reports, try at home, website booking): 23 of 23.
+- Scanning a barcode with a (fake) camera: 0.2 to 0.3 seconds.
+
 ## Not yet (honest)
 
+- The message server has never talked to the real Meta: no account here. Formats follow Meta's documentation of version
+  27.0; the first real message is the test (`meta-worker/README.md`, step 6).
+- Clocking in and scanning were tested with a position and a camera made by the computer, not in a real salon.
+- A phone can fake its position. That is why extra time also needs the customer.
 - Real phones for all three services (camera, speed, PDF on iPhone): `docs/hair-BUILD_NOTES.md` §7
   applies to every service.
 - The 4-photo beard capture was tested with a front pose only (fake camera); Live AR untested.

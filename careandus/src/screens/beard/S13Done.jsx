@@ -20,6 +20,8 @@ import { useSession } from './state/session.js';
 import { useShop } from './state/shop.jsx';
 import { completeConsultation } from './state/data.js';
 import { useSession as useSharedSession } from '../../hooks/useSession.jsx';
+import { useVisitBack } from '../../hooks/useSalon.jsx';
+import { useT as useAppT } from '../../lib/i18n/useT.js';
 import { copyAndOpenWhatsApp } from './reports/share.js';
 import { formatDuration } from './reports/text.js';
 import { reminderBilingual } from './approve/cardText.js';
@@ -54,6 +56,8 @@ export default function S13Done() {
   const session = useSession();
   const { shopId, shop } = useShop();
   const shared = useSharedSession();
+  const { t: tt } = useAppT();
+  const back = useVisitBack(shared.visitId); // opened from a booking: back to it
   const { cutCard: storedCard, answers, approved, approvals, consultationId, client, path, hydrated } = session;
   // The Cut Card's next visit, planned with his visit-frequency answer (the same rule the
   // Cut Card screen prints), so the chip preselected here is exactly the card's.
@@ -110,7 +114,7 @@ export default function S13Done() {
     setFinishing(true);
     finish();
     await shared.wipe();
-    navigate('/home', { replace: true });
+    navigate(back || '/home', { replace: true });
     show({ message: t('beard.session.wiped.next') });
   };
 
@@ -132,8 +136,8 @@ export default function S13Done() {
       back={cutCard ? path('cut-card') : null}
       footer={
         <BottomAction>
-          <Button variant="primary" icon="users" loading={finishing} onClick={nextCustomer}>
-            {finishing ? t('beard.approve.done.finishing') : t('beard.session.nextCustomer')}
+          <Button variant="primary" icon={back ? 'check' : 'users'} loading={finishing} onClick={nextCustomer}>
+            {finishing ? t('beard.approve.done.finishing') : back ? tt('salon.back_to_visit') : t('beard.session.nextCustomer')}
           </Button>
           <Button variant="secondary" icon="plus" full disabled={finishing} onClick={anotherService}>
             {t('beard.approve.done.another')}

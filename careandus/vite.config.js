@@ -75,6 +75,8 @@ export default defineConfig(({ mode }) => ({
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 900,
+    // the app, and the privacy page that opens without it
+    rollupOptions: { input: ['index.html', 'privacy.html'] },
   },
   server: { port: 5173, host: true },
   preview: { port: 4173, host: true },

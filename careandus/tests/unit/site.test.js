@@ -12,6 +12,7 @@ vi.mock('firebase/firestore', async (original) => ({
   limit: () => ({}),
   doc: () => ({}),
   setDoc: async (_ref, data) => { saved.push(data); },
+  writeBatch: () => ({ set: (_ref, data) => { saved.push(data); }, commit: async () => {} }),
   getDocsFromServer: async () => ({ docs: salons.slice(0, 2).map(({ id, ...data }) => ({ id, data: () => data })) }),
   serverTimestamp: () => 'now',
 }));
@@ -125,9 +126,12 @@ describe('website booking', () => {
   it('a booking without a look is saved for every service; a half-filled look is still refused', async () => {
     for (const section of ['hair', 'nails', 'beard']) {
       saved.length = 0;
-      await sendRequest('s1', { section, customerName: 'Test Client', customerPhone: '9123 4567', preferredDate: '2027-01-05 17:30', lang: 'en' });
-      expect(saved).toHaveLength(1);
+      const code = await sendRequest('s1', { section, customerName: 'Test Client', customerPhone: '9123 4567', preferredDate: '2027-01-05 17:30', lang: 'en' });
+      expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/); // the barcode of the customer
+      expect(saved).toHaveLength(2); // the request for the salon and the page of the customer
       expect(saved[0]).toMatchObject({ section, params: {}, customerPhone: '+96891234567', status: 'new', createdBy: 'public' });
+      expect(saved[1]).toMatchObject({ section, status: 'requested', dayKey: '2027-01-05', time: '17:30', lang: 'en' });
+      expect(JSON.stringify(saved[1])).not.toContain('91234567'); // no phone number on the public page
     }
     await expect(sendRequest('s1', { section: 'nails', params: { shape: 'almond' }, customerName: 'Test Client' })).rejects.toThrow('nail-design-base');
   });

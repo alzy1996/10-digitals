@@ -5,6 +5,7 @@
 import { demoMode } from '../lib/firebase.js';
 import { signInDemo } from '../services/auth.js';
 import { createSalon, getPublicSalon, onlyPublicSalon } from '../services/salons.js';
+import { runningOffers } from '../services/salon/offers.js';
 import { APP } from '../config/app.js';
 
 let demoSalon = null;
@@ -35,4 +36,10 @@ export async function siteSalon(own = '') {
   if (demoMode) return null;
   const id = setSalonId(own);
   return id ? getPublicSalon(id) : onlyPublicSalon();
+}
+
+/** The offers that run today. The demo has some after its salon exists (the first "Try it live" or booking). */
+export async function siteOffers(own = '') {
+  const id = demoMode ? await demoSalon : (await siteSalon(own))?.id;
+  return id ? runningOffers(id) : [];
 }

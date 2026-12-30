@@ -7,9 +7,10 @@ import { ErrorBox } from '../components/States.jsx';
 import Icon from '../components/Icon.jsx';
 import { useT } from '../lib/i18n/useT.js';
 import { useApp } from '../hooks/useApp.jsx';
-import { completeEmailLink, isEmailLink, sendEmailLink, signInDemo, signInGoogle, storedEmail, signOut } from '../services/auth.js';
+import { completeEmailLink, isEmailLink, sendEmailLink, signInGoogle, storedEmail, signOut } from '../services/auth.js';
 import { isEmail } from '../services/invites.js';
 import { demoMode, usingEmulators } from '../lib/firebase.js';
+import { leaveSite, siteSalonId } from '../site/salon.js';
 
 export default function S02Login() {
   const { t } = useT();
@@ -23,10 +24,22 @@ export default function S02Login() {
   const [next, setNext] = useState(null); // where to go on to after signing in here
   const linkMode = isEmailLink();
 
+  // the demo opens its ready salon with a sample day, nobody has to create one first
+  const [opening, setOpening] = useState(false);
+  const openDemo = async () => {
+    setOpening(true);
+    await siteSalonId();
+    leaveSite();
+  };
+  useEffect(() => {
+    if (opening && app.isStaff) navigate('/today', { replace: true });
+  }, [opening, app.isStaff, navigate]);
+
   // only once the app knows who signed in: the start page tells staff from visitors by that
   useEffect(() => {
+    if (opening) return;
     if (app.staffUser && (next || !linkMode)) navigate(next || from, { replace: true });
-  }, [app.staffUser, linkMode, next, from, navigate]);
+  }, [app.staffUser, linkMode, next, from, navigate, opening]);
 
   const completing = useRef(false);
   useEffect(() => {
@@ -89,7 +102,7 @@ export default function S02Login() {
           <div className="font-semibold">{t('login.demoTitle')}</div>
           <p className="mt-1 text-sm text-ink2">{t('login.demoBody')}</p>
         </div>
-        <Button icon="check" onClick={() => signInDemo()}>
+        <Button icon="check" loading={opening} onClick={openDemo}>
           {t('login.demoEnter')}
         </Button>
         <p className="text-xs text-[#5b4139]">{t('login.privacy')}</p>

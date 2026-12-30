@@ -1,6 +1,7 @@
 // Owner: everything customers send, for all services: bookings from the website and looks from Try at home.
 // Live list, status tabs with counts, status buttons, one-tap WhatsApp in the customer's language.
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import OwnerLayout from '../components/OwnerLayout.jsx';
 import Button from '../components/Button.jsx';
 import Chip from '../components/Chip.jsx';
@@ -10,12 +11,14 @@ import { useApp } from '../hooks/useApp.jsx';
 import { useLive } from '../hooks/useLive.js';
 import { watchRequests, setRequestStatus } from '../services/requests.js';
 import { REQUEST_STATUS } from '../services/schema.js';
-import { whatsappLink } from '../reports/agreementCardPdf.js';
+import { openWhatsApp } from '../services/salon/chats.js';
 import { designSummary } from '../ai/nails/index.js';
 import { formatDateTime } from '../lib/time.js';
 import DesignCard from './nails/DesignCard.jsx';
 import { useNailCatalog } from './nails/useNailCatalog.js';
 import { hydrateDesign } from './nails/lib.js';
+import BookingSheet from './salon/BookingSheet.jsx';
+import { wishText } from './salon/parts.jsx';
 
 export default function S27Requests() {
   const { t, lang, name } = useT();
@@ -23,6 +26,8 @@ export default function S27Requests() {
   const catalog = useNailCatalog();
   const [all] = useLive(app.salonId ? (cb) => watchRequests(app.salonId, cb) : null, [app.salonId], []);
   const [tab, setTab] = useState('new');
+  const [booking, setBooking] = useState(null); // the request that becomes a booking
+  const navigate = useNavigate();
   const counts = useMemo(() => Object.fromEntries(REQUEST_STATUS.map((s) => [s, (all || []).filter((r) => (r.status || 'new') === s).length])), [all]);
   const list = (all || []).filter((r) => (r.status || 'new') === tab);
   const salonName = name({ en: app.salon?.name, ar: app.salon?.nameAr });
@@ -33,7 +38,7 @@ export default function S27Requests() {
     const pickL = (p) => (l === 'ar' ? p.nameAr || p.name : p.name || p.nameAr) || p.hex;
     const who = { name: r.customerName || '', salon: salonName };
     const text = design ? [tt('nails.wa_reply', who), designSummary(design, tt, pickL)].join('\n') : tt('requests.wa_reply', who);
-    return whatsappLink(r.customerPhone, text);
+    return text;
   };
 
   return (
@@ -68,7 +73,7 @@ export default function S27Requests() {
                   {r.preferredDate ? (
                     <div>
                       <dt className="inline text-ink2">{t('nails.preferred_time')}: </dt>
-                      <dd className="inline">{r.preferredDate}</dd>
+                      <dd className="inline">{wishText(r.preferredDate, lang)}</dd>
                     </div>
                   ) : null}
                   {r.note ? (
@@ -80,19 +85,21 @@ export default function S27Requests() {
                 </dl>
               ) : null}
               <div className="mt-4 flex flex-wrap gap-2">
-                {REQUEST_STATUS.filter((s) => s !== (r.status || 'new')).map((s) => (
+                {REQUEST_STATUS.filter((s) => s !== (r.status || 'new') && s !== 'booked').map((s) => (
                   <Chip key={s} onClick={() => setRequestStatus(app.salonId, r.id, s)}>
                     {t(`nails.mark_${s}`)}
                   </Chip>
                 ))}
               </div>
+              {['new', 'contacted'].includes(r.status || 'new') ? <Button className="mt-3" icon="calendar" onClick={() => setBooking(r)}>{t('salon.book')}</Button> : null}
+              {r.status === 'booked' ? <Button className="mt-3" variant="secondary" icon="qr" onClick={() => navigate(`/booking/${r.id}`)}>{t('salon.open_visit')}</Button> : null}
               {r.customerPhone ? (
                 <div className="mt-3">
                   <Button
                     variant="secondary"
                     icon="whatsapp"
                     onClick={() => {
-                      window.open(waFor(r, design), '_blank', 'noopener');
+                      openWhatsApp(r.customerPhone, waFor(r, design));
                       if ((r.status || 'new') === 'new') setRequestStatus(app.salonId, r.id, 'contacted');
                     }}
                   >
@@ -104,6 +111,7 @@ export default function S27Requests() {
           );
         })}
       </ul>
+      {booking ? <BookingSheet start={{ request: booking }} onClose={() => setBooking(null)} onDone={(code) => navigate(`/booking/${code}`)} /> : null}
     </OwnerLayout>
   );
 }

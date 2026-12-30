@@ -40,7 +40,7 @@ export default function CreateSalon() {
     try {
       const id = await createSalon({ name: form.name.trim(), nameAr: form.nameAr.trim(), whatsapp: phone || null, ownerName: form.ownerName.trim(), sections: Object.fromEntries(['hair', 'nails', 'beard'].map((k) => [k, sections.includes(k)])), withDemo: demo });
       app.setSalonId(id);
-      navigate('/home', { replace: true });
+      navigate('/today', { replace: true });
     } catch (e) {
       setErr(e.code || e.message);
       setBusy(false);

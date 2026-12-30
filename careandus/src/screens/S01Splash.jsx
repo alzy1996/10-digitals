@@ -25,7 +25,7 @@ export default function S01Splash() {
   }, [app.staffUser, app.userDoc]);
 
   useEffect(() => {
-    if (app.isStaff && app.salonId && salons && salons.length === 1) navigate('/home', { replace: true });
+    if (app.isStaff && app.salonId && salons && salons.length === 1) navigate('/today', { replace: true });
   }, [app.isStaff, app.salonId, salons, navigate]);
 
   const signedIn = Boolean(app.staffUser);
@@ -57,7 +57,7 @@ export default function S01Splash() {
               iconEnd="chevron"
               onClick={() => {
                 app.setSalonId(s.id);
-                navigate('/home');
+                navigate('/today');
               }}
             >
               {name({ en: s.name, ar: s.nameAr })}

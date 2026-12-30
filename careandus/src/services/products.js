@@ -17,6 +17,9 @@ export function saveProduct(salonId, product) {
     section: ['hair', 'nails', 'beard'].includes(product.section) ? product.section : null,
     priceOmr: Math.round(Number(product.priceOmr) * 1000) / 1000,
     active: product.active !== false,
+    onShelf: product.category === 'retail' && Number.isInteger(product.onShelf) ? product.onShelf : null, // null: not counted
+    hex: product.hex || null,
+    ...(product.demo ? { demo: true } : {}),
     ...(product.id ? { createdAt: product.createdAt, createdBy: product.createdBy, ...updated() } : created()),
   };
   fire(setDoc(doc(db, 'salons', salonId, 'products', id), data), 'product');

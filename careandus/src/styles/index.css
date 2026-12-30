@@ -206,3 +206,11 @@
     display: none !important;
   }
 }
+
+/* A sheet has its main button at the bottom: while one is open, the message bar goes to the top. */
+body:has([role='dialog']) .snack {
+  bottom: auto;
+  top: 0;
+  padding-top: calc(12px + env(safe-area-inset-top));
+  padding-bottom: 0;
+}

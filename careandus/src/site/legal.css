@@ -1,0 +1,115 @@
+/* privacy.html: the same paper, ink and type as the website, without scripts. */
+@import '@fontsource/readex-pro/arabic-400.css';
+@import '@fontsource/readex-pro/arabic-600.css';
+@import '@fontsource/readex-pro/latin-400.css';
+@import '@fontsource/readex-pro/latin-600.css';
+@import '@fontsource/league-spartan/latin-500.css';
+:root {
+  --ink: #141312;
+  --body: #57504c;
+  --page: #faf9f7;
+  --tan: #a9824f;
+  --line: #e6d9c8;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 90px;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--body);
+  font: 400 16px/1.75 'Readex Pro', system-ui, sans-serif;
+}
+header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(10px + env(safe-area-inset-top)) max(20px, calc(50vw - 360px)) 10px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+a {
+  color: var(--ink);
+}
+header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  text-decoration: none;
+}
+.logo {
+  font: 500 26px/1 'League Spartan', 'Readex Pro', sans-serif;
+  letter-spacing: -0.012em;
+}
+.to {
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 20px 72px;
+}
+article {
+  padding-top: 48px;
+}
+article + article {
+  margin-top: 64px;
+  border-top: 1px solid var(--line);
+}
+h1,
+h2 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.32;
+}
+h1 {
+  font-size: clamp(30px, 6vw, 44px);
+}
+h2 {
+  margin-top: 36px;
+  font-size: 21px;
+}
+[lang='en'] :is(h1, h2) {
+  font-family: 'League Spartan', 'Readex Pro', sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.13;
+}
+[lang='en'] h2 {
+  font-size: 24px;
+}
+p {
+  margin: 10px 0 0;
+}
+.lead {
+  margin-top: 16px;
+  font-size: 18px;
+}
+ul {
+  margin: 10px 0 0;
+  padding-inline-start: 20px;
+}
+li {
+  margin-top: 8px;
+}
+li::marker {
+  color: var(--tan);
+}
+b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.date {
+  margin-top: 40px;
+  font-size: 14px;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}

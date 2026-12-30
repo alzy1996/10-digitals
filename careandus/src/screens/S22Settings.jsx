@@ -11,6 +11,8 @@ import { useLive } from '../hooks/useLive.js';
 import { useSnackbar } from '../components/Snackbar.jsx';
 import { updateSettings, updateSalon } from '../services/salons.js';
 import { watchAudit } from '../services/audit.js';
+import { auditWords } from '../salon/audit.js';
+import { useSalon } from '../hooks/useSalon.jsx';
 import { deleteDemo } from '../services/demo.js';
 import { normalizeOmanPhone } from '../reports/csv.js';
 import { formatDateTime } from '../lib/time.js';
@@ -18,6 +20,9 @@ import { appUrl } from '../lib/url.js';
 import SectionPicker from '../components/SectionPicker.jsx';
 import { sectionsOn } from '../services/salons.js';
 import { SALON_SETTINGS_DEFAULT, DEFAULTS } from '../config/app.js';
+import { demoMode } from '../lib/firebase.js';
+import { loadSampleDay } from '../services/salon/sample.js';
+import { ForgetCard, MetaCard, PlaceCard } from './salon/SalonSettings.jsx';
 
 function themePref() {
   try {
@@ -33,9 +38,22 @@ export default function S22Settings() {
   const snack = useSnackbar();
   const s = { ...SALON_SETTINGS_DEFAULT, ...app.settings };
   const [theme, setTheme] = useState(themePref);
+  const [loading, setLoading] = useState(false);
   const [wa, setWa] = useState(app.salon?.whatsapp || '');
+  const { staff } = useSalon();
+  const who = (by) => staff.find((m) => m.uid === by)?.name || '';
   const [audit] = useLive(app.isOwner ? (cb) => watchAudit(app.salonId, cb, 30) : null, [app.salonId, app.isOwner], []);
   const set = (patch) => updateSettings(app.salon, patch);
+  const loadSample = async () => {
+    setLoading(true);
+    try {
+      await loadSampleDay(app.salonId, sectionsOn(app.salon?.sections || { hair: true }), lang);
+      snack.show({ message: t('settings.sampleOk') });
+    } catch (e) {
+      snack.show({ message: `${t('error.generic')} ${e.code || ''}`, tone: 'risk' });
+    }
+    setLoading(false);
+  };
   const link = appUrl(`/t/${app.salonId}`);
   const workerOk = Boolean(import.meta.env.VITE_AI_WORKER_URL);
 
@@ -56,6 +74,9 @@ export default function S22Settings() {
             </div>
           </Section>
         ) : null}
+        <PlaceCard set={set} />
+        <MetaCard />
+        <ForgetCard />
         <Section title={t('settings.privacy')}>
           <div className="card p-5">
             <ChipRow label={t('settings.privateMode')} value={s.privateMode} onChange={(v) => set({ privateMode: v })} options={[{ value: true, label: t('common.on') }, { value: false, label: t('common.off') }]} />
@@ -126,7 +147,13 @@ export default function S22Settings() {
         <Section title={t('settings.demo')}>
           <div className="card p-5">
             <p className="mb-3 text-sm text-ink2">{t('settings.demoNote')}</p>
-            <Button variant="danger" icon="trash" onClick={async () => { const n = await deleteDemo(app.salonId); snack.show({ message: t('dash.demoDeleted', { n }) }); }}>{t('dash.deleteDemo')}</Button>
+            <Button variant="danger" icon="trash" onClick={async () => { const n = await deleteDemo(app.salonId, app.isOwner); snack.show({ message: t('dash.demoDeleted', { n }) }); }}>{t('dash.deleteDemo')}</Button>
+            {app.isOwner && !demoMode ? (
+              <div className="mt-5 border-t border-line pt-5">
+                <p className="mb-3 text-sm text-ink2">{t('settings.sampleNote')}</p>
+                <Button variant="secondary" icon="day" busy={loading} disabled={loading} onClick={loadSample}>{t('settings.sample')}</Button>
+              </div>
+            ) : null}
           </div>
         </Section>
       </div>
@@ -137,8 +164,8 @@ export default function S22Settings() {
             {(audit || []).map((a) => (
               <li key={a.id} className="flex flex-wrap gap-x-3 p-3">
                 <span className="num text-ink2">{formatDateTime(a.at, lang)}</span>
-                <span className="font-medium">{a.action}</span>
-                <span className="text-ink2">{Object.keys(a.changedFields || {}).join(', ')}</span>
+                <span className="font-medium">{auditWords(a.action).map((k) => t(k)).join(' · ')}</span>
+                <span className="text-ink2">{who(a.by)}</span>
               </li>
             ))}
             {!(audit || []).length ? <li className="p-3 text-ink2">{t('dash.noData')}</li> : null}

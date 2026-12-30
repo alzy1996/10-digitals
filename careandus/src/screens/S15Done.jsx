@@ -7,6 +7,7 @@ import Icon from '../components/Icon.jsx';
 import { useT } from '../lib/i18n/useT.js';
 import { useApp } from '../hooks/useApp.jsx';
 import { useSession } from '../hooks/useSession.jsx';
+import { useVisitBack } from '../hooks/useSalon.jsx';
 import { useCatalog } from '../hooks/useCatalog.js';
 import { useSnackbar } from '../components/Snackbar.jsx';
 import { markDone } from '../services/consultations.js';
@@ -33,6 +34,7 @@ export default function S15Done() {
   const [saveProfile, setSaveProfile] = useState(false);
   const [saved, setSaved] = useState(false);
   const client = session.client;
+  const back = useVisitBack(session.visitId); // opened from a booking: back to it
 
   const reminder = t('done.reminder', {
     salon: name({ en: app.salon?.name, ar: app.salon?.nameAr }),
@@ -66,7 +68,7 @@ export default function S15Done() {
     finish();
     disposeThumbs();
     await session.wipe();
-    navigate('/home', { replace: true });
+    navigate(back || '/home', { replace: true });
   };
 
   // Same client, same visit: keeps the visit id so hair + nails end on one Agreement Card.
@@ -136,7 +138,7 @@ export default function S15Done() {
         {session.visitId && (session.done || []).length ? (
           <Button variant="secondary" icon="list" onClick={() => navigate(`/visit/${session.visitId}`)}>{t('visit.open', { n: (session.done || []).length + 1 })}</Button>
         ) : null}
-        <Button icon="refresh" onClick={next}>{t('done.nextClient')}</Button>
+        <Button icon={back ? 'check' : 'refresh'} onClick={next}>{t(back ? 'salon.back_to_visit' : 'done.nextClient')}</Button>
       </div>
       <p className="mt-4 flex items-center justify-center gap-1 text-xs text-ink2">
         <Icon name="lock" size={14} />

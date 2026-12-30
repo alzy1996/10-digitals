@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useScene, passed, easeOut } from './motion.js';
 import { dayKey, fromKey, monthGrid, todayIn, weekdayHeads } from './calendar.js';
 import { bookingText, checkBooking, niceDay, openChat, TIMES } from './booking.js';
-import { siteSalon } from './salon.js';
+import { siteOffers, siteSalon, siteSalonId } from './salon.js';
 import { sendRequest } from '../services/requests.js';
+import { newCode, passUrl, showCode } from '../services/salon/bookings.js';
+import { demoMode } from '../lib/firebase.js';
 import { useApp } from '../hooks/useApp.jsx';
 import { useT } from '../lib/i18n/useT.js';
 import { DEFAULTS } from '../config/app.js';
 import Mark from './Mark.jsx';
 
-const EMPTY = { name: '', phone: '', day: '', time: '', code: '', service: 'nails', guests: '1', note: '' };
+const QrCode = lazy(() => import('../components/QrCode.jsx'));
+
+const EMPTY = { name: '', phone: '', day: '', time: '', code: '', service: 'nails', guests: '1', note: '', offers: false };
 
 function Input({ icon, id, label, error, children }) {
   return (
@@ -26,7 +31,7 @@ function Input({ icon, id, label, error, children }) {
 
 /** Left: the month. Right: the appointment card. A tap on a day fills the card. */
 export default function Booking({ service, onService }) {
-  const { t, lang } = useT();
+  const { t, lang, name } = useT();
   const app = useApp();
   const today = useMemo(() => todayIn(DEFAULTS.timezone), []);
   const [form, setForm] = useState(EMPTY);
@@ -34,6 +39,8 @@ export default function Booking({ service, onService }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false); // the salon's number is on its way, then WhatsApp opens
   const [salon, setSalon] = useState(undefined); // undefined: no answer yet, null: this website belongs to no salon
+  const [pass, setPass] = useState(null); // { salonId, code }: the request is stored and has a barcode
+  const [offers, setOffers] = useState([]);
   const [month, setMonth] = useState(() => {
     const d = fromKey(today);
     return { y: d.getFullYear(), m: d.getMonth() };
@@ -47,6 +54,7 @@ export default function Booking({ service, onService }) {
       (s) => on && setSalon(s),
       (err) => console.warn('[site] the salon did not answer; it is asked again when the form is sent', err),
     );
+    siteOffers(app.salonId).then((list) => on && setOffers(list), () => {}); // no offers without a connection
     return () => {
       on = false;
     };
@@ -84,13 +92,21 @@ export default function Booking({ service, onService }) {
       card.current.querySelector(`#bk-${Object.keys(errors)[0]}`)?.focus();
       return;
     }
-    const answer = salon === undefined ? siteSalon(app.salonId) : Promise.resolve(salon);
+    const code = newCode();
+    // the demo keeps the booking in its own sample salon: open it with the staff door and it waits in the inbox
+    const answer = demoMode ? siteSalonId().then((id) => ({ id, tryAtHome: true })) : salon === undefined ? siteSalon(app.salonId) : Promise.resolve(salon);
     const note = [f.guests !== '1' ? `${t('site.f_guests')}: ${f.guests}` : '', f.code, f.note].filter(Boolean).join(' · ');
     const saved = answer
-      .then((s) => s?.tryAtHome && sendRequest(s.id, { section: service, customerName: f.name, customerPhone: f.phone, preferredDate: `${f.day} ${f.time}`, note, lang }))
+      .then(async (s) => {
+        if (!s?.tryAtHome) return;
+        await sendRequest(s.id, { section: service, customerName: f.name, customerPhone: f.phone, preferredDate: `${f.day} ${f.time}`, note, lang, offersOk: f.offers, code });
+        setPass({ salonId: s.id, code });
+      })
       .catch((err) => console.warn('[site] the request was not saved; the WhatsApp message still carries it', err));
     setBusy(true);
-    openChat(salon, answer, bookingText(f, t, lang), saved).finally(() => {
+    // the message carries the page of the booking, so the customer finds the barcode in the chat again
+    const text = (s) => [bookingText(f, t, lang), s?.tryAtHome ? `${passUrl(s.id, code)}?lang=${lang}` : ''].filter(Boolean).join('\n');
+    (demoMode ? saved : openChat(salon, answer, text, saved)).finally(() => {
       setBusy(false);
       setDone(true);
     });
@@ -147,8 +163,29 @@ export default function Booking({ service, onService }) {
       </div>
 
       <form ref={card} className="cu-card" onSubmit={submit} noValidate>
+        {pass ? (
+          <div className="cu-pass" role="status">
+            <h2>{t('site.pass_title')}</h2>
+            <p>{t('site.pass_text')}</p>
+            <Suspense fallback={<span className="cu-pass-wait" />}>
+              <QrCode value={passUrl(pass.salonId, pass.code)} size={232} label={t('salon.barcode')} />
+            </Suspense>
+            <strong dir="ltr">{showCode(pass.code)}</strong>
+            <span>{niceDay(form.day, lang)} · {form.time}</span>
+            <Link className="cu-book" to={`/b/${pass.salonId}/${pass.code}`}>{t('site.pass_open')}</Link>
+            <button type="button" className="cu-again" onClick={() => { setPass(null); setDone(false); setForm(EMPTY); }}>{t('site.pass_again')}</button>
+          </div>
+        ) : (
+          <>
         <h2>{t('site.card_title')}</h2>
         <p>{t('site.card_text')}</p>
+        {offers.slice(0, 2).map((o) => (
+          <div key={o.id} className="cu-offer">
+            <b>{t('site.offers_now')}{o.discountPct ? ` · ${o.discountPct}%` : ''}</b>
+            <span>{name({ en: o.title, ar: o.titleAr })}</span>
+            <small>{t('salon.of_until', { day: niceDay(o.to, lang) })}</small>
+          </div>
+        ))}
         <Input icon="user" id="bk-name" label={t('site.f_name')} error={msg('name')}>
           <input id="bk-name" value={form.name} placeholder={t('site.f_name')} autoComplete="name" maxLength={60} onChange={(e) => set({ name: e.target.value })} />
         </Input>
@@ -188,8 +225,14 @@ export default function Booking({ service, onService }) {
         <Input icon="note" id="bk-note" label={t('site.f_note')}>
           <input id="bk-note" value={form.note} placeholder={t('site.f_note')} maxLength={200} onChange={(e) => set({ note: e.target.value })} />
         </Input>
+        <label className="cu-yes">
+          <input type="checkbox" checked={form.offers} onChange={(e) => set({ offers: e.target.checked })} />
+          <span>{t('site.f_offers')}</span>
+        </label>
         <button type="submit" className="cu-book" disabled={busy}>{t(busy ? 'site.wa_wait' : 'site.book_now')}</button>
         <p className="cu-card-foot" role="status">{done ? t('site.book_done') : ''}</p>
+          </>
+        )}
       </form>
     </section>
   );

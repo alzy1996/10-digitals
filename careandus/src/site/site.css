@@ -521,6 +521,76 @@ html[lang='ar'] .cu-hero h1 {
   opacity: 0.7;
   cursor: progress;
 }
+.cu-yes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-top: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cu-yes input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: #151515;
+}
+.cu-offer {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #f4ebe4;
+  text-align: center;
+  font-size: 14px;
+}
+.cu-offer b {
+  font-weight: 600;
+  color: #7d5a30;
+}
+.cu-offer small {
+  font-size: 12px;
+  color: var(--body);
+}
+.cu-pass {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.cu-pass p {
+  max-width: 30ch;
+  font-size: 15px;
+  color: var(--body);
+}
+.cu-pass svg,
+.cu-pass-wait {
+  display: block;
+  width: 232px;
+  height: 232px;
+  margin: 12px 0 4px;
+  border: 1px solid #ebe1d3;
+  border-radius: 14px;
+}
+.cu-pass strong {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.cu-pass .cu-book {
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.cu-again {
+  min-height: 48px;
+  padding: 0 18px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .cu-card .cu-card-foot {
   min-height: 0;
   margin: 10px auto 0;
@@ -1193,7 +1263,10 @@ html[lang='ar'] .cu-hero h1 {
   align-items: center;
   gap: 4px 20px;
 }
-.cu-foot-end button {
+.cu-foot-end button,
+.cu-foot-end a {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
   color: #f1ece6;
 }

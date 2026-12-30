@@ -9,6 +9,7 @@ export const T = {
   'site.nav_beard': ['Beard', 'اللحية'],
   'site.nav_how': ['How it works', 'كيف نعمل'],
   'site.nav_book': ['Book', 'الحجز'],
+  'site.privacy': ['Privacy', 'الخصوصية'],
   'site.staff': ['Staff sign in', 'دخول الموظفين'],
   'site.nails': ['Nails', 'الأظافر'],
   'site.hair': ['Hair', 'الشعر'],

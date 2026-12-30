@@ -147,6 +147,7 @@ export default function Site() {
         <p className="cu-foot-end">
           <button type="button" onClick={staff}>{t('site.staff')}</button>
           <button type="button" onClick={toggle}>{isAr ? 'English' : 'العربية'}</button>
+          <a href={`${import.meta.env.BASE_URL}privacy.html${isAr ? '' : '#en'}`}>{t('site.privacy')}</a>
           <span>{t('splash.footer', { studio: APP.studio })}</span>
         </p>
       </footer>

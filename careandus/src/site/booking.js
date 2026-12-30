@@ -41,14 +41,16 @@ const within = (promise, ms) => Promise.race([promise.catch(() => null), new Pro
  * Opens WhatsApp with the message ready. While the salon is still unknown (`salon` is undefined: weak signal) the
  * visitor waits on this page: a window opened first would send it to the background, where phones slow a page down
  * or stop it. Then the booking is stored (`saved`) and WhatsApp opens, in this window when the browser allows no new
- * one so long after the tap. Without an answer WhatsApp opens all the same, and the visitor picks the contact.
+ * one so long after the tap. `text` can be a function of the salon. Without an answer WhatsApp opens all the same, and the visitor picks the contact.
  */
 export async function openChat(salon, answer, text, saved = answer, patience = 12000) {
+  const words = (s) => (typeof text === 'function' ? text(s) : text);
   if (salon !== undefined) {
-    window.open(waLink(salon?.whatsapp, text), '_blank', 'noopener');
+    window.open(waLink(salon?.whatsapp, words(salon)), '_blank', 'noopener');
     return;
   }
-  const url = waLink((await within(answer, patience))?.whatsapp, text);
+  const known = await within(answer, patience);
+  const url = waLink(known?.whatsapp, words(known));
   await within(saved, patience / 4);
   const chat = window.open(url, '_blank');
   if (chat) chat.opener = null;

@@ -39,6 +39,11 @@ export const DEFAULTS = {
   undoMs: 6000,
   bigChangeCm: 15,
   bigChangeLevels: 3,
+  openFrom: '10:00', // the salon's day; each person can have hours of their own
+  openTo: '22:00',
+  placeRadiusM: 150, // clocking in works this close to the salon
+  visitMinutes: { nails: 60, hair: 90, beard: 30 },
+  extraMaxMinutes: 480,
 };
 
 export const SALON_SETTINGS_DEFAULT = {

@@ -1,9 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { LangProvider, useT } from './lib/i18n/useT.js';
 import { SnackbarProvider } from './components/Snackbar.jsx';
 import { AppProvider, useApp } from './hooks/useApp.jsx';
 import { SessionProvider, useSession } from './hooks/useSession.jsx';
+import { SalonProvider, VisitSync } from './hooks/useSalon.jsx';
+import CrashGuard from './components/CrashGuard.jsx';
+import DemoMessage from './components/DemoMessage.jsx';
 import Logo from './components/Logo.jsx';
 import { routerBase } from './lib/url.js';
 import { demoMode } from './lib/firebase.js';
@@ -42,6 +45,18 @@ const S25LookCodeResult = lazy(() => import('./screens/S25LookCodeResult.jsx'));
 const S26LiveHair = lazy(() => import('./screens/S26LiveHair.jsx'));
 const S27Requests = lazy(() => import('./screens/S27Requests.jsx'));
 const VisitCard = lazy(() => import('./screens/VisitCard.jsx'));
+// the salon's day
+const Today = lazy(() => import('./screens/salon/Today.jsx'));
+const Inbox = lazy(() => import('./screens/salon/Inbox.jsx'));
+const Calendar = lazy(() => import('./screens/salon/Calendar.jsx'));
+const Scan = lazy(() => import('./screens/salon/Scan.jsx'));
+const Visit = lazy(() => import('./screens/salon/Visit.jsx'));
+const Stock = lazy(() => import('./screens/salon/Stock.jsx'));
+const Shop = lazy(() => import('./screens/salon/Shop.jsx'));
+const Offers = lazy(() => import('./screens/salon/Offers.jsx'));
+const Time = lazy(() => import('./screens/salon/Time.jsx'));
+const Salaries = lazy(() => import('./screens/salon/Salaries.jsx'));
+const Pass = lazy(() => import('./screens/salon/Pass.jsx'));
 
 function Loading() {
   return (
@@ -52,6 +67,17 @@ function Loading() {
       </div>
     </div>
   );
+}
+
+/** Every page opens at its top. Going back keeps the place where the person was, and so does a link to one card (#meta). */
+function ScrollTop() {
+  const { pathname, hash } = useLocation();
+  const how = useNavigationType();
+  useLayoutEffect(() => {
+    if (how !== 'POP' && !hash) window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+  return null;
 }
 
 /** GitHub Pages demo build: one line on every screen so nobody mistakes it for the live app. */
@@ -84,14 +110,14 @@ function Front() {
 }
 
 /** Staff-only routes: signed in (not anonymous) and an active staff member of the selected salon. */
-function StaffOnly({ children, manager = false }) {
+function StaffOnly({ children, manager = false, owner = false }) {
   const app = useApp();
   const loc = useLocation();
   if (app.loading) return <Loading />;
   if (!app.staffUser) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   if (!app.salonId || app.me === null) return <Navigate to="/" replace />;
-  if (!app.isStaff) return <Loading />;
-  if (manager && !app.isManager) return <Navigate to="/home" replace />;
+  if (!app.isStaff || !app.salon) return <Loading />; // every screen may count on the salon being there
+  if ((manager && !app.isManager) || (owner && !app.isOwner)) return <Navigate to="/today" replace />;
   return children;
 }
 
@@ -112,6 +138,18 @@ function AppRoutes() {
         <Route path="/join" element={<Join />} />
         <Route path="/create-salon" element={<CreateSalon />} />
         <Route path="/home" element={<StaffOnly><S03Home /></StaffOnly>} />
+        <Route path="/today" element={<StaffOnly><Today /></StaffOnly>} />
+        <Route path="/inbox" element={<StaffOnly><Inbox /></StaffOnly>} />
+        <Route path="/inbox/:chatId" element={<StaffOnly><Inbox /></StaffOnly>} />
+        <Route path="/calendar" element={<StaffOnly><Calendar /></StaffOnly>} />
+        <Route path="/scan" element={<StaffOnly><Scan /></StaffOnly>} />
+        <Route path="/booking/:code" element={<StaffOnly><Visit /></StaffOnly>} />
+        <Route path="/stock" element={<StaffOnly><Stock /></StaffOnly>} />
+        <Route path="/shop" element={<StaffOnly><Shop /></StaffOnly>} />
+        <Route path="/offers" element={<StaffOnly><Offers /></StaffOnly>} />
+        <Route path="/time" element={<StaffOnly><Time /></StaffOnly>} />
+        <Route path="/salaries" element={<StaffOnly owner><Salaries /></StaffOnly>} />
+        <Route path="/b/:salonId/:code" element={<Pass />} />
         <Route path="/code" element={<StaffOnly><S16LookCodeEntry /></StaffOnly>} />
         <Route path="/capture" element={<InSession><S04Capture /></InSession>} />
         <Route path="/profile" element={<InSession><S05Profile /></InSession>} />
@@ -153,8 +191,15 @@ export default function App() {
         <BrowserRouter basename={routerBase || undefined}>
           <AppProvider>
             <SessionProvider>
-              <DemoBanner />
-              <AppRoutes />
+              <SalonProvider>
+                <VisitSync />
+                <ScrollTop />
+                <DemoBanner />
+                <CrashGuard>
+                  <AppRoutes />
+                </CrashGuard>
+                {demoMode ? <DemoMessage /> : null}
+              </SalonProvider>
             </SessionProvider>
           </AppProvider>
         </BrowserRouter>

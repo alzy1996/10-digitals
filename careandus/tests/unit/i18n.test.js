@@ -67,6 +67,24 @@ describe('i18n (Arabic default + English)', () => {
     };
     const missing = [];
     for (const [fam, ids] of Object.entries(families)) for (const id of ids) if (!(`${fam}.${id}` in en) || !(`${fam}.${id}` in ar)) missing.push(`${fam}.${id}`);
+    const underscored = {
+      'salon.st': ['requested', 'booked', 'arrived', 'working', 'finished', 'cancelled', 'noshow'],
+      'salon.stock': ['short', 'out', 'low', 'ok'],
+      'salon.src': ['website', 'home', 'whatsapp', 'instagram', 'facebook', 'phone', 'walkin'],
+      'salon.pay': ['cash', 'card', 'transfer'],
+      'salon.pk': ['salary', 'advance', 'bonus', 'deduction'],
+      'salon.o': ['new', 'ready', 'done', 'cancelled'],
+      'salon.m': ['added', 'visit', 'counted', 'waste'],
+      'salon.a': ['in', 'out', 'off', 'missing', 'soon'],
+      'salon.x': ['waiting', 'unproved', 'approved', 'refused'],
+      'salon.of': ['on', 'soon', 'over', 'off'],
+      'salon.ms': ['sent', 'opened', 'delivered', 'read', 'failed'],
+      'salon.q': ['code', 'times', 'prices', 'place'],
+      'salon.send': ['closed', 'not-connected', 'failed'],
+      'salon.clock': ['far', 'denied', 'unavailable', 'timeout', 'no-place', 'three', 'permission-denied'],
+      'salon.err': ['name', 'day', 'time', 'staff', 'off', 'section', 'hours', 'taken', 'work', 'money', 'paid'],
+    };
+    for (const [fam, ids] of Object.entries(underscored)) for (const id of ids) if (!(`${fam}_${id}` in en) || !(`${fam}_${id}` in ar)) missing.push(`${fam}_${id}`);
     expect(missing).toEqual([]);
   });
   it('pose and quality hints used by src/ai exist', () => {

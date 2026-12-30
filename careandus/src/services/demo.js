@@ -5,6 +5,7 @@ import { db } from '../lib/firebase.js';
 import { committed, created, newId, uid } from './base.js';
 import { lastNDayKeys } from '../lib/time.js';
 import { logAudit } from './audit.js';
+import { slotIds } from '../salon/logic.js';
 
 const CLIENTS = [
   { displayName: 'Demo — Maryam', profile: { faceShape: 'oval', mst: 5, undertone: 'warm', eyes: 'dark-brown', ageBand: '25-34' }, hair: { rootLevel: 2, endsLevel: 4, greyPct: 0, texture: 'wavy', density: 'thick', lengthBand: 'long' }, history: { henna: 'none', recentColor: 'lighter', bleach: false, chemical: false } },
@@ -87,16 +88,36 @@ export async function seedDemo(salonId) {
   await committed(batch.commit(), 'demoSeed');
 }
 
-export async function deleteDemo(salonId) {
+/** Tables whose sample rows say demo: true themselves. */
+const MARKED = ['consultations', 'clients', 'bookings', 'extras', 'products', 'stock', 'stockMoves', 'orders', 'attendance', 'payments', 'offers', 'chats', 'staff'];
+
+/** all: the owner takes the whole sample day away; managers only the sample customers and consultations. */
+export async function deleteDemo(salonId, all = false) {
+  const at = (kind, id) => doc(db, 'salons', salonId, kind, id);
+  const open = (kind, id) => doc(db, 'publicSalons', salonId, kind, id);
+  const marked = async (ref) => (await getDocs(query(ref, where('demo', '==', true)))).docs;
+  const refs = [];
   let n = 0;
-  for (const kind of ['consultations', 'clients']) {
-    const s = await getDocs(query(collection(db, 'salons', salonId, kind), where('demo', '==', true)));
-    for (let i = 0; i < s.docs.length; i += 400) {
-      const batch = writeBatch(db);
-      s.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-      await committed(batch.commit(), 'demoDelete');
+  for (const kind of all ? MARKED : MARKED.slice(0, 2)) {
+    const docs = await marked(collection(db, 'salons', salonId, kind));
+    n += docs.length;
+    for (const d of docs) {
+      refs.push(d.ref);
+      // what hangs on a sample row without a mark of its own
+      if (kind === 'bookings') slotIds(d.data()).forEach((s) => refs.push(at('slots', s)));
+      if (kind === 'staff') refs.push(at('pay', d.id));
+      if (kind === 'chats') (await getDocs(collection(d.ref, 'messages'))).docs.forEach((m) => refs.push(m.ref));
+      if (kind === 'offers') {
+        refs.push(open('offers', d.id));
+        (await getDocs(query(collection(db, 'salons', salonId, 'offerSends'), where('offerId', '==', d.id)))).docs.forEach((s) => refs.push(s.ref));
+      }
     }
-    n += s.size;
+  }
+  if (all) (await marked(collection(db, 'publicSalons', salonId, 'passes'))).forEach((d) => refs.push(d.ref));
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+    await committed(batch.commit(), 'demoDelete');
   }
   logAudit(salonId, 'demo.delete', `salons/${salonId}`, { deleted: [null, String(n)] });
   return n;

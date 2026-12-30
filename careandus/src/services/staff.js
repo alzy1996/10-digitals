@@ -1,6 +1,6 @@
 import { collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
-import { fire, committed, readDoc, updated, created, snapList, uid } from './base.js';
+import { fire, committed, pendingOf, readDoc, updated, created, snapList, uid } from './base.js';
 import { currentUser } from './auth.js';
 import { logAudit, diffFields } from './audit.js';
 import { SECTIONS } from './schema.js';
@@ -16,8 +16,20 @@ export function watchStaff(salonId, cb) {
   return onSnapshot(collection(db, 'salons', salonId, 'staff'), (s) => cb(snapList(s)), () => cb([]));
 }
 
+/**
+ * My own staff record. A record this device has just written (joining, a new salon) counts only after the server has
+ * it: until then the server refuses every other listener, and a refused listener never starts again.
+ */
 export function watchMe(salonId, cb) {
-  return onSnapshot(doc(db, 'salons', salonId, 'staff', uid()), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), () => cb(null));
+  let last;
+  return onSnapshot(doc(db, 'salons', salonId, 'staff', uid()), { includeMetadataChanges: true }, (s) => {
+    const me = s.exists() ? { id: s.id, ...s.data() } : null;
+    if (me && !me.createdAt && pendingOf(s)) return;
+    const now = JSON.stringify(me);
+    if (now === last) return; // only the metadata changed
+    last = now;
+    cb(me);
+  }, () => cb(null));
 }
 
 export async function getMyStaff(salonId) {
@@ -54,7 +66,7 @@ export async function acceptInvite(salonId) {
   const batch = writeBatch(db);
   batch.set(doc(db, 'salons', salonId, 'staff', me), {
     uid: me,
-    name: currentUser()?.displayName || email,
+    name: inv.data().name || currentUser()?.displayName || email.split('@')[0], // never the address: customers see this name
     email,
     role: inv.data().role,
     sections: inv.data().sections,

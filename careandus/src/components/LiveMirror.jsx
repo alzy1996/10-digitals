@@ -87,8 +87,12 @@ export default function LiveMirror({ catalog, look = {}, swatchesById, tab: firs
     () => liveDrawParams({ look: { shadeId, technique, techniqueParams: technique === look.technique ? look.techniqueParams : null, shade2Id: look.shade2Id, finish: look.finish }, catalog, natural, swatchesById }),
     [shadeId, technique, look.technique, look.techniqueParams, look.shade2Id, look.finish, catalog, natural, swatchesById],
   );
-  useEffect(() => mirrorRef.current?.setParams(params), [params, engine]);
-  useEffect(() => mirrorRef.current?.setBefore(before), [before]);
+  useEffect(() => {
+    mirrorRef.current?.setParams(params);
+  }, [params, engine]);
+  useEffect(() => {
+    mirrorRef.current?.setBefore(before);
+  }, [before]);
   useEffect(() => {
     const style = hairstyles.find((s) => s.id === wear) || null;
     mirrorRef.current?.setStyle(style).catch((e) => {

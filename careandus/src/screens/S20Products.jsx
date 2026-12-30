@@ -16,6 +16,7 @@ import { PRODUCT_CATEGORIES } from '../services/schema.js';
 import { formatOmr } from '../lib/format.js';
 import { publicUrl } from '../lib/url.js';
 import { sectionsOn } from '../services/salons.js';
+import { TextField } from './salon/parts.jsx';
 
 const EMPTY = { name: '', nameAr: '', category: 'service', section: null, priceOmr: '', active: true };
 
@@ -28,7 +29,14 @@ export default function S20Products() {
   const [clients] = useLive((cb) => watchClients(app.salonId, cb), [app.salonId], []);
   const list = (app.products || []).filter((p) => cat === 'all' || p.category === cat);
   const priceOk = form && /^\d+(\.\d{1,3})?$/.test(String(form.priceOmr).trim());
-  const valid = form && (form.name.trim() || form.nameAr.trim()) && priceOk;
+  const shelf = String(form?.onShelf ?? '').trim();
+  const shelfOk = !shelf || /^\d{1,5}$/.test(shelf);
+  const valid = form && (form.name.trim() || form.nameAr.trim()) && priceOk && shelfOk;
+  const save = () => {
+    saveProduct(app.salonId, { ...form, onShelf: shelf ? Number(shelf) : null });
+    setForm(null);
+    snack.show({ message: t('common.saved') });
+  };
 
   return (
     <OwnerLayout title={t('products.title')}>
@@ -93,8 +101,15 @@ export default function S20Products() {
             <label className="label mb-1 block" htmlFor="p-price">{t('products.price')}</label>
             <input id="p-price" dir="ltr" inputMode="decimal" className={`field num mb-1 ${form.priceOmr !== '' && !priceOk ? 'border-risk' : ''}`} value={form.priceOmr} onChange={(e) => setForm({ ...form, priceOmr: e.target.value.replace(',', '.') })} placeholder="0.000" />
             <p className="mb-3 text-xs text-ink2">{t('products.priceHint')}</p>
+            {form.category === 'retail' ? (
+              <>
+                <TextField label={t('products.onShelf')} hint={t('products.onShelfHint')} num inputMode="numeric" value={form.onShelf} error={shelfOk ? null : t('salon.err_number')} onChange={(v) => setForm({ ...form, onShelf: v })} />
+                <label className="label mb-1 block" htmlFor="p-hex">{t('products.colour')}</label>
+                <input id="p-hex" type="color" className="mb-3 h-12 w-full cursor-pointer rounded-control border border-line bg-surface p-1" value={form.hex || '#d9bfa8'} onChange={(e) => setForm({ ...form, hex: e.target.value })} />
+              </>
+            ) : null}
             <ChipRow label={t('products.status')} value={form.active} onChange={(v) => setForm({ ...form, active: v })} options={[{ value: true, label: t('products.active') }, { value: false, label: t('products.inactive') }]} />
-            <Button icon="check" disabled={!valid} onClick={() => { saveProduct(app.salonId, form); setForm(null); snack.show({ message: t('common.saved') }); }}>
+            <Button icon="check" disabled={!valid} onClick={save}>
               {t('common.save')}
             </Button>
           </div>

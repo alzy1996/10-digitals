@@ -25,6 +25,9 @@ function readLang() {
   }
 }
 
+/** The language on the screen now, for code outside React. */
+export const currentLang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
+
 export function translate(lang, key, vars) {
   let s = DICTS[lang]?.[key] ?? DICTS.en[key] ?? key;
   if (vars) {

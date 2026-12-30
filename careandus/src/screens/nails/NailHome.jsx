@@ -12,6 +12,8 @@ import { useT } from '../../lib/i18n/useT.js';
 import { getPublicSalon } from '../../services/salons.js';
 import { publicPolishes } from '../../services/sections/nails.js';
 import { sendRequest } from '../../services/requests.js';
+import { passUrl, showCode } from '../../services/salon/bookings.js';
+import QrCode from '../../components/QrCode.jsx';
 import { createLookCode } from '../../services/lookCodes.js';
 import { normalizeOmanPhone } from '../../reports/csv.js';
 import { whatsappLink } from '../../reports/agreementCardPdf.js';
@@ -77,8 +79,8 @@ export default function NailHome() {
     setBusy('send');
     setError(null);
     try {
-      await sendRequest(salonId, { section: 'nails', params: design, customerName: form.customerName, customerPhone: form.customerPhone, note: form.note, preferredDate: form.preferredDate, lang });
-      setSent(true);
+      const booked = await sendRequest(salonId, { section: 'nails', params: design, choice: designSummary(design, t, pick), customerName: form.customerName, customerPhone: form.customerPhone, note: form.note, preferredDate: form.preferredDate, lang });
+      setSent(booked);
     } catch (e) {
       setError(e?.message === 'bad-phone' ? 'nails.err_phone' : 'nails.send_failed');
     } finally {
@@ -122,6 +124,10 @@ export default function NailHome() {
                   <Icon name="check" size={32} className="text-ok" />
                   <p className="font-display text-[22px]">{t('nails.request_sent')}</p>
                   <p className="text-[14px] text-ink2">{t('nails.request_sent_text')}</p>
+                  <QrCode value={passUrl(salonId, sent)} size={200} label={t('salon.barcode')} />
+                  <p className="num text-[20px] font-semibold tracking-[0.14em]" dir="ltr">{showCode(sent)}</p>
+                  <p className="text-[14px] text-ink2">{t('site.pass_text')}</p>
+                  <Button variant="secondary" icon="qr" onClick={() => navigate(`/b/${salonId}/${sent}`)}>{t('site.pass_open')}</Button>
                 </div>
               ) : (
                 <div className="grid gap-3">

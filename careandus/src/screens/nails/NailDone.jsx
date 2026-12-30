@@ -10,6 +10,7 @@ import { useSnackbar } from '../../components/Snackbar.jsx';
 import { useT } from '../../lib/i18n/useT.js';
 import { useApp } from '../../hooks/useApp.jsx';
 import { useSession } from '../../hooks/useSession.jsx';
+import { useVisitBack } from '../../hooks/useSalon.jsx';
 import { markDone } from '../../services/consultations.js';
 import { markVisit } from '../../services/clients.js';
 import { whatsappLink } from '../../reports/agreementCardPdf.js';
@@ -27,6 +28,7 @@ export default function NailDone() {
   const [weeks, setWeeks] = useState(suggested);
   const [saved, setSaved] = useState(false);
   const client = session.client;
+  const back = useVisitBack(session.visitId); // opened from a booking: back to it
   const doneOnce = useRef(false);
 
   const finish = () => {
@@ -41,7 +43,7 @@ export default function NailDone() {
   const nextClient = async () => {
     finish();
     await session.wipe();
-    navigate('/home', { replace: true });
+    navigate(back || '/home', { replace: true });
   };
 
   const anotherService = () => {
@@ -97,7 +99,7 @@ export default function NailDone() {
       </section>
       <div className="space-y-3">
         {!saved ? <Button variant="secondary" icon="check" onClick={finish}>{t('done.save')}</Button> : null}
-        <Button icon="refresh" onClick={nextClient} data-testid="nails-next-client">{t('done.nextClient')}</Button>
+        <Button icon={back ? 'check' : 'refresh'} onClick={nextClient} data-testid="nails-next-client">{t(back ? 'salon.back_to_visit' : 'done.nextClient')}</Button>
         <Button variant="secondary" icon="plus" onClick={anotherService} data-testid="nails-another-service">
           {t('home.addService', { name: client?.displayName || t('nails.this_client') })}
         </Button>

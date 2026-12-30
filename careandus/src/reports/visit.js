@@ -46,7 +46,7 @@ export function visitSummary(consultations, ctx) {
     const priceItems = (c.agreement?.priceItems || [])
       .map((id) => productsById.get(id))
       .filter(Boolean)
-      .map((prod) => ({ label: name({ en: prod.name, ar: prod.nameAr }), priceOmr: Number(prod.priceOmr) || 0 }));
+      .map((prod) => ({ productId: prod.id, label: name({ en: prod.name, ar: prod.nameAr }), priceOmr: Number(prod.priceOmr) || 0 }));
     for (const it of priceItems) total += it.priceOmr;
     return {
       id: c.id,

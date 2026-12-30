@@ -1,7 +1,7 @@
 // Audit trail: who changed what, when. Create-only in the rules.
 import { addDoc, collection, serverTimestamp, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase.js';
-import { fire, snapList, uid } from './base.js';
+import { fire, uid } from './base.js';
 
 /** {field: [before, after]} for every changed top-level field (values stringified, capped). */
 export function diffFields(before = {}, after = {}) {
@@ -24,5 +24,5 @@ export function logAudit(salonId, action, path, changedFields = {}) {
 }
 
 export function watchAudit(salonId, cb, max = 50) {
-  return onSnapshot(query(collection(db, 'salons', salonId, 'audit'), orderBy('at', 'desc'), limit(max)), (s) => cb(snapList(s)), () => cb([]));
+  return onSnapshot(query(collection(db, 'salons', salonId, 'audit'), orderBy('at', 'desc'), limit(max)), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => cb([]));
 }

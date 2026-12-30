@@ -64,11 +64,9 @@ export default function S03Home() {
       <TopBar
         back={false}
         right={
-          app.isManager ? (
-            <button type="button" onClick={() => navigate('/owner')} className="press grid min-h-tap min-w-tap place-items-center rounded-full border border-line" aria-label={t('nav.owner')}>
-              <Icon name="chart" />
-            </button>
-          ) : null
+          <button type="button" onClick={() => navigate('/today')} className="press grid min-h-tap min-w-tap place-items-center rounded-full border border-line" aria-label={t('nav.today')}>
+            <Icon name="day" />
+          </button>
         }
       />
       <section className="mb-6">

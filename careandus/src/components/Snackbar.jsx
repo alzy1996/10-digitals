@@ -26,7 +26,7 @@ export function SnackbarProvider({ children }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-[var(--gutter)] pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <div aria-live="polite" className="snack pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-[var(--gutter)] pb-[calc(76px+env(safe-area-inset-bottom))] desk:pb-6">
         {item ? (
           <div
             key={item.id}

@@ -24,7 +24,7 @@ describe('visitSummary', () => {
     expect(s.services.map((x) => x.section)).toEqual(['hair', 'nails', 'beard']);
   });
   it('prices come only from the salon list (unknown ids are ignored)', () => {
-    expect(s.services[0].priceItems).toEqual([{ label: 'Haircut', priceOmr: 8.5 }, { label: 'Balayage', priceOmr: 45 }]);
+    expect(s.services[0].priceItems).toEqual([{ productId: 'p-cut', label: 'Haircut', priceOmr: 8.5 }, { productId: 'p-color', label: 'Balayage', priceOmr: 45 }]);
     expect(s.totalOmr).toBe(53.5);
   });
   it('describes each service with its own lines', () => {

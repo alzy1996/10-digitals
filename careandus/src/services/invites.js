@@ -13,13 +13,13 @@ export function isEmail(v) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
 }
 
-/** sections: the services she will work in, e.g. ['nails']. */
-export function createInvite(salonId, email, role, sections) {
+/** sections: the services this person will work in, e.g. ['nails']. name: how customers will see them. */
+export function createInvite(salonId, email, role, sections, name = '') {
   const e = email.trim().toLowerCase();
   if (!isEmail(e)) throw new Error('bad-email');
   if (!['manager', 'stylist'].includes(role)) throw new Error('bad-role');
   const list = cleanSectionList(sections);
-  fire(setDoc(doc(db, 'salons', salonId, 'invites', e), { email: e, role, sections: list, createdAt: serverTimestamp(), createdBy: uid() }), 'invite');
+  fire(setDoc(doc(db, 'salons', salonId, 'invites', e), { email: e, name: name.trim().slice(0, 80), role, sections: list, createdAt: serverTimestamp(), createdBy: uid() }), 'invite');
   logAudit(salonId, 'invite.create', `salons/${salonId}/invites/${e}`, { role: [null, role], sections: [null, list.join(',')] });
   return appUrl(`/join?salon=${encodeURIComponent(salonId)}`);
 }

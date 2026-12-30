@@ -28,7 +28,7 @@ export default function Join() {
       .then(() => {
         app.setSalonId(salonId);
         setState('done');
-        navigate('/home', { replace: true });
+        navigate('/today', { replace: true });
       })
       .catch((e) => {
         setErr(e.code || 'error');
