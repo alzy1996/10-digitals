@@ -1,0 +1,14 @@
+[
+  { "id": "long-waves", "name": { "en": "Long waves", "ar": "تموجات طويلة" }, "group": "women", "cuts": ["long-layers", "face-framing-long"], "keep": false, "short": false },
+  { "id": "sleek-long", "name": { "en": "Sleek long", "ar": "طويل أملس" }, "group": "women", "cuts": ["blunt-long", "extra-long-glossy", "u-cut", "v-cut"], "keep": false, "short": false },
+  { "id": "butterfly", "name": { "en": "Butterfly cut", "ar": "قصة الفراشة" }, "group": "women", "cuts": ["butterfly", "ghost-layers"], "keep": false, "short": false },
+  { "id": "shag", "name": { "en": "Shag with fringe", "ar": "شاغ مع غرة" }, "group": "women", "cuts": ["modern-shag", "wolf-cut", "hush-cut", "mid-layers"], "keep": false, "short": false },
+  { "id": "lob", "name": { "en": "Soft lob", "ar": "لوب ناعم" }, "group": "women", "cuts": ["lob", "angled-lob", "textured-lob"], "keep": false, "short": true },
+  { "id": "blunt-bob", "name": { "en": "Blunt bob", "ar": "بوب مستقيم" }, "group": "women", "cuts": ["blunt-bob", "a-line-bob", "stacked-bob", "itty-bitty-bob"], "keep": false, "short": true },
+  { "id": "french-bob", "name": { "en": "French bob", "ar": "بوب فرنسي" }, "group": "women", "cuts": ["french-bob"], "keep": false, "short": true },
+  { "id": "curls", "name": { "en": "Natural curls", "ar": "كيرلي طبيعي" }, "group": "women", "cuts": ["curly-bob", "curly-shag", "curly-dry-cut"], "keep": false, "short": true },
+  { "id": "afro", "name": { "en": "Round afro", "ar": "أفرو دائري" }, "group": "women", "cuts": ["curly-dry-cut"], "keep": false, "short": true },
+  { "id": "pixie", "name": { "en": "Pixie", "ar": "بيكسي" }, "group": "women", "cuts": ["classic-pixie", "long-pixie", "micro-pixie", "undercut-pixie", "bixie"], "keep": false, "short": true },
+  { "id": "quiff", "name": { "en": "Quiff", "ar": "مرفوع للأعلى" }, "group": "men", "cuts": [], "keep": true, "short": true },
+  { "id": "side-part", "name": { "en": "Side part", "ar": "فرق جانبي" }, "group": "men", "cuts": [], "keep": true, "short": true }
+]

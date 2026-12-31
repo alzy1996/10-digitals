@@ -1,0 +1,43 @@
+#:schema node_modules/wrangler/config-schema.json
+# Care & Us message server. Workers Free plan only. The steps, click by click, are in README.md.
+name = "careandus-meta"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+logpush = false
+
+# Holds the picture of an offer for one day, so that Instagram and Facebook can fetch it.
+# No id on purpose: `wrangler deploy` creates the namespace by itself.
+[[kv_namespaces]]
+binding = "CARDS"
+
+# Not secret. Fill the empty ones (README.md says where each number is).
+[vars]
+FIREBASE_PROJECT_ID = ""
+SALON_ID = ""
+ALLOWED_ORIGINS = ""
+WA_PHONE_ID = ""
+WA_ACCOUNT_ID = ""
+FB_PAGE_ID = ""
+WA_OFFER_TEMPLATE = "care_offer"
+WA_OFFER_LANG = "ar"
+GRAPH_VERSION = "v27.0"
+
+# Secret, never in a file. Each one with `npx wrangler secret put NAME`:
+#   META_TOKEN                the permanent key of the system user
+#   META_APP_SECRET           App settings > Basic > App secret
+#   META_VERIFY_TOKEN         a long word you make up yourself
+#   FIREBASE_SERVICE_ACCOUNT  the whole JSON key file
+
+# Logs carry short error codes only: no messages, names, numbers or keys.
+[observability]
+enabled = true
+head_sampling_rate = 1
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false
